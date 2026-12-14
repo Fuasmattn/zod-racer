@@ -1,69 +1,56 @@
 # zod.racer()
 
-Practice Zod by writing it. A hundred challenges, one a day, each asking for a
-schema and judging it against fixtures the way Zod itself would.
+[![Play](https://img.shields.io/badge/play-zod--racer.vercel.app-1d4e73)](https://zod-racer.vercel.app)
+[![CI](https://github.com/Fuasmattn/zod-racer/actions/workflows/ci.yml/badge.svg)](https://github.com/Fuasmattn/zod-racer/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Fuasmattn/zod-racer/actions/workflows/codeql.yml/badge.svg)](https://github.com/Fuasmattn/zod-racer/actions/workflows/codeql.yml)
+[![Zod](https://img.shields.io/github/package-json/dependency-version/Fuasmattn/zod-racer/zod?label=zod&color=1d4e73)](https://zod.dev)
+[![Licence](https://img.shields.io/badge/licence-MIT-1d4e73)](LICENSE)
 
-Everything runs in the browser. There is no backend, no account, and no data
-leaves the device — the TypeScript compiler, the grader and the fixtures all
-ship with the page, and once the service worker has precached them the whole
-game works offline.
+**Practice Zod by writing it.** A hundred challenges, one a day. Each one hands
+you a brief and a set of fixtures, and asks for the schema that accepts exactly
+the right things and rejects the rest.
 
-## Running it
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/daily-dark.png">
+  <img src="docs/daily-light.png" alt="A daily challenge: the brief and its accept and reject rules on the left, a Zod schema in the editor on the right, and the fixture ledger below reading five of six passed — the sixth explaining that an empty name should have been rejected.">
+</picture>
 
-Needs Node 24 and pnpm 10.33 (`corepack enable` picks up the pinned version
-from `package.json`).
+Your schema is graded by the real Zod, against real fixtures, with a real
+TypeScript compiler — all of it running in the browser. Nothing is sent
+anywhere: there is no backend and no account, your code never leaves the
+device, and once the page has loaded the whole game works offline.
+
+## Quick start
+
+Needs [Node](https://nodejs.org) 24 and pnpm 10 (`corepack enable` picks up the
+pinned version).
 
 ```sh
-pnpm install   # also generates the challenge bank and the type environment
-pnpm dev       # http://localhost:5173
+pnpm install
+pnpm dev
 ```
 
-| Command | What it does |
-| --- | --- |
-| `pnpm dev` | Dev server, regenerating the course first |
-| `pnpm build` | Type environment, course, `tsc -b`, Vite build, service worker |
-| `pnpm preview` | Serve the built app |
-| `pnpm typecheck` | `tsc --noEmit` |
-| `pnpm test` | Unit suite (Vitest) |
-| `pnpm test:e2e` | Browser suite (Playwright, against the built app) |
-| `pnpm gen` | Rebuild the generated course only |
+## Links
 
-## How the course is built
+- [Play it](https://zod-racer.vercel.app)
+- [The 100-day course](docs/curriculum.md) — what the challenges cover, and in what order
+- [Authoring a challenge](docs/authoring.md) — the format, if you want to write one
+- [Zod documentation](https://zod.dev) — the authority, here and everywhere
 
-The challenges are written as Markdown in `content/challenges/`, one file per
-challenge: front matter naming the Zod API it exercises and the docs it links,
-then the brief, the accept and reject rules, the starter, the fixtures, the
-hints and a reference solution.
+## Contributing
 
-`scripts/build-challenges.ts` compiles those into
-`src/challenges/generated/` (gitignored — generated on install). Edit the
-Markdown, never the output, and run `pnpm gen`.
+Issues and pull requests are welcome.
 
-`tests/references.test.ts` resolves every API path in every challenge against
-the installed Zod, so a challenge naming a method that no longer exists fails
-the suite rather than reaching a player.
+One thing worth knowing before you open either: **an AI model wrote the
+challenge text and fixtures.** They were reviewed, and the test suite pins
+every API they name to the installed Zod, but they are not always correct.
+Where a fixture disagrees with Zod, Zod is right and the challenge is the bug —
+[report it](https://github.com/Fuasmattn/zod-racer/issues/new) and it gets
+fixed.
 
-## Tests
-
-The unit suite is table-driven and fast — 1350 assertions in about two
-seconds — and covers the grader, the course rules, persistence, the daily
-rotation, the shortcut catalogue and a WCAG AAA contrast guard over the
-palette in `src/index.css`.
-
-The browser suite runs against the production build, not the dev server,
-because the worker chunk and `type-env.json` resolve differently under hashed
-assets and that difference is the thing worth smoke-testing. It covers the
-grade-and-persist path, hint unlocking, draft recovery, the daily share card,
-offline grading, and keyboard routes through the course.
-
-## A note on the challenges
-
-An AI model wrote the challenge text and fixtures. They were reviewed, and
-`tests/references.test.ts` pins their API claims to the installed library, but
-they are not always correct. Where a fixture disagrees with Zod, Zod is right
-and the challenge is a bug — the in-game About panel links to the issue
-tracker for exactly that.
+Challenges live in [`content/challenges/`](content/challenges) as Markdown, one
+file each; [`docs/authoring.md`](docs/authoring.md) covers the format.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). Covers the code and the challenge content alike.
+[MIT](LICENSE). Covers the code and the challenge content alike.
