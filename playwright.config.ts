@@ -21,7 +21,10 @@ export default defineConfig({
   workers: 3,
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,
-  reporter: process.env['CI'] ? 'github' : 'list',
+  // 'github' annotates the diff but writes nothing to disk, so a red run left
+  // nothing behind to look at. The html report is what the workflow uploads;
+  // `open: 'never'` keeps it from trying to launch a browser on the runner.
+  reporter: process.env['CI'] ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL,
     trace: 'retain-on-failure',
