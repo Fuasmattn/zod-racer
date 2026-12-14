@@ -1,0 +1,60 @@
+name: Audit
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    name: pnpm audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The tree is clean as of 2026-12-14, so anything at moderate or above is
+      # new and worth a look. Renovate handles what it can reach; this catches
+      # the rest — notably advisories against a transitive pinned exactly by its
+      # parent, which no bot will ever fix on its own.
+      - name: Audit
+        id: audit
+        run: |
+          set +e
+          pnpm audit --audit-level=moderate > audit.txt 2>&1
+          status=$?
+          set -e
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          cat audit.txt
+
+      - name: Report
+        if: steps.audit.outputs.status != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 'pnpm audit found advisories'
+        run: |
+          body=$(printf '%s\n\n```\n%s\n```\n\n%s\n' \
+            "\`pnpm audit --audit-level=moderate\` failed on $(date -u +%Y-%m-%d)." \
+            "$(cat audit.txt)" \
+            "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}")
+
+          existing=$(gh issue list --state open --label dependencies \
+            --search "$TITLE in:title" --json number --jq '.[0].number')
+
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$TITLE" --label dependencies --body "$body"
+          fi

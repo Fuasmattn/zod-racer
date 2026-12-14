@@ -1,0 +1,57 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "description": [
+    "Dependabot owns vulnerability alerting, so Renovate does not duplicate it. Renovate is here for update PRs and for lockfile maintenance, which is the one thing Dependabot structurally cannot do: it never refreshes transitive deps, and that is what keeps the glob/minimatch class of advisory under workbox-build from going stale.",
+    "Advisories against a transitive that its parent pins exactly — dompurify under monaco-editor — are fixed by neither bot. Those live in pnpm.overrides and are maintained by hand."
+  ],
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "3 days",
+  "dependencyDashboard": true,
+  "prConcurrentLimit": 5,
+  "vulnerabilityAlerts": { "enabled": false },
+  "osvVulnerabilityAlerts": false,
+
+  "lockFileMaintenance": {
+    "description": "Refreshes transitive versions inside the ranges their parents allow. Ignores minimumReleaseAge, hence the dashboard gate.",
+    "enabled": true,
+    "schedule": ["before 6am on the first day of the month"],
+    "dependencyDashboardApproval": true
+  },
+
+  "packageRules": [
+    {
+      "description": "Build-time tooling: patch and minor land on their own once CI is green.",
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["patch", "minor"],
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "description": "Runtime deps: patch only. A minor in monaco, three or rapier can break the editor or the physics in ways no assertion here would catch.",
+      "matchDepTypes": ["dependencies"],
+      "matchUpdateTypes": ["patch"],
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "description": "Bumping pnpm itself is how pnpm.overrides got silently stripped from lockfiles in renovatebot/renovate#43161. This repo carries three overrides, so that bump is reviewed by hand, never scheduled away.",
+      "matchDepTypes": ["packageManager"],
+      "automerge": false,
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "TypeScript ships to the browser here and runs the in-editor checker. The 7.x line is a rewrite, not an upgrade; it needs a deliberate migration.",
+      "matchPackageNames": ["typescript"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Keep the security overrides visible rather than merged quietly: each exists to outrun a pinned parent, and the day the parent catches up the override should be removed, not bumped.",
+      "matchDepTypes": ["pnpm.overrides"],
+      "automerge": false
+    }
+  ]
+}

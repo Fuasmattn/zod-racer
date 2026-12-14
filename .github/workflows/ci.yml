@@ -40,9 +40,10 @@ jobs:
   e2e:
     name: browser suite
     runs-on: ubuntu-latest
-    # Advisory while the worker count is tuned for a GPU-less runner. Flip to
-    # a required check once two or three runs have come back green.
-    continue-on-error: true
+    # Blocking since 2026-12-14. It was advisory for two runs on the suspicion
+    # that software WebGL would starve the specs that wait on a rendered state
+    # — the bench reaching "cruising", the countdown reaching "go". It did not:
+    # 44 of 44 twice, at --workers=2.
     steps:
       - uses: actions/checkout@v7
         with:
