@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The ZR monogram from src/components/Wordmark.tsx, as the tab icon.
+       Simplified for 16px: letters and hatch, no axis or crosses. The style
+       block swaps the sheet's light/dark tokens with the browser theme. -->
+  <style>
+    svg { --tile: #e9eef2; --ink: #123a5a; }
+    @media (prefers-color-scheme: dark) {
+      svg { --tile: #102a3d; --ink: #dae7f0; }
+    }
+  </style>
+  <defs>
+    <clipPath id="zr">
+      <path d="M3 5H12V8.5L8.1 19.5H12V23H3V19.5L6.9 8.5H3Z"/>
+      <path d="M15 5H22.5L25 7.5V11.5L22.5 14H18.5V23H15Z"/>
+      <path d="M19.5 14H22.5L25.7 23H22.7Z"/>
+    </clipPath>
+  </defs>
+  <rect width="64" height="64" fill="var(--tile)"/>
+  <g transform="translate(6.2 6.8) scale(1.8)">
+    <g clip-path="url(#zr)">
+      <path d="M-8 26l15 -15M-4.8 26l15 -15M-1.6 26l15 -15M1.6 26l15 -15M4.8 26l15 -15M8 26l15 -15M11.2 26l15 -15M14.4 26l15 -15M17.6 26l15 -15M20.8 26l15 -15M24 26l15 -15" fill="none" stroke="var(--ink)" stroke-width="0.6" opacity="0.55"/>
+    </g>
+    <g fill="none" stroke="var(--ink)" stroke-width="1.3">
+      <path d="M3 5H12V8.5L8.1 19.5H12V23H3V19.5L6.9 8.5H3Z"/>
+      <path d="M15 5H22.5L25 7.5V11.5L22.5 14H18.5V23H15Z"/>
+      <path d="M18.5 8.5H21.5V10.5H18.5Z"/>
+      <path d="M19.5 14H22.5L25.7 23H22.7Z"/>
+    </g>
+  </g>
+</svg>

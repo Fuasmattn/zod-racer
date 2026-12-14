@@ -1,0 +1,2934 @@
+@import 'tailwindcss';
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Zod Racer — cyanotype spec sheet.
+
+   Ported from docs/design/sheet-mockup.html, which stays the design source of
+   truth. Rules that are load-bearing rather than cosmetic:
+
+   - Pass is blue, fail is red. Not a palette preference: red pencil is the
+     drafting convention for a correction, and blue/red survives protanopia and
+     deuteranopia where green/red collapses. Do not "fix" this to green.
+   - No cards, no box-shadow. Divisions are rules on a grid. Everything DRAWN
+     stays square — but everything PRESSABLE is a pill (--pill): the rounding
+     is the affordance language that separates controls from the drawing.
+     Exception: the lab's title block, whose buttons are cells of a ruled
+     table and stay square.
+   - No black. `--ink` is the darkest value there is.
+   - The grid is painted once, full bleed, and masked once. Regions never get
+     their own gradient — a local fade reads as a smudge, not a surface.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --paper: #e9eef2;
+  --grid: #dde7ee;
+  --rule: #afc4d2;
+  --rule-sp: #cad9e4;
+  --surface: #fbfdfe;
+  /* Every text colour clears WCAG 1.4.6 (AAA): 7:1 on --paper. The tonal
+     hierarchy therefore lives in a narrow band — size and weight carry the
+     rest of it. Guarded by tests/contrast.test.ts; keep it passing. */
+  --ink: #123a5a;
+  --ink-mid: #1f4767;
+  --ink-dim: #2d5270;
+  --pass: #14527b;
+  --fail: #942231;
+  /* The energy-binder violet: the colour of making it go. Run wears it, and so
+     does the title screen's start — the first run of the session. Nothing else
+     does. Both keep paper-on-spark at AAA (tests/contrast.test.ts). */
+  --spark: #5a2d8c;
+  --flip-bg: #123a5a;
+  --flip-fg: #e9eef2;
+  --flip-dim: #b3cbdc;
+  --flip-gr: #1b4c70;
+  /* The modal scrim always darkens. It must not follow --flip-bg, which is
+     light in dark mode and bleached the whole UI behind the key sheet. */
+  --scrim: color-mix(in srgb, #123a5a 62%, transparent);
+  /* The correction colour for text set on the flip ground, where --fail
+     would sit on the wrong surface. Guarded by tests/contrast.test.ts. */
+  --flip-fail: #f6c6cc;
+
+  --ui: 'Martian Mono', ui-monospace, monospace;
+  --code: 'Spline Sans Mono', ui-monospace, monospace;
+  /* The third face, and it earns its download in exactly one place: the title
+     screen's line. Condensed, heavy, drawn-not-typed — the lettering of a plan
+     sheet's title block, which is the one thing on a drawing allowed to shout.
+     It is a sans among two monos on purpose: the sheet's own voice, not more
+     of the code's. */
+  --display: 'Big Shoulders Display', 'Martian Mono', ui-monospace, sans-serif;
+  --cell: 8px;
+  --rail: 56px;
+
+  /* Motion: one vocabulary for the whole sheet. --snap answers a pointer
+     (hover, press), --settle is content arriving, --develop is the sheet
+     itself changing state (theme, flip) — named for the cyanotype bath. */
+  --snap: 120ms;
+  --settle: 240ms;
+  --develop: 600ms;
+  --ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+
+  /* Two radii, and they mean different things. Pressable things are pills.
+     Drawn things are square — except a sheet, which is a plate laid over the
+     drawing rather than part of it, and is cornered just enough to say so. */
+  --pill: 999px;
+  --plate: 10px;
+
+  /* The vignette darkens in both themes, so it cannot lean on --ink, which
+     flips light in the dark theme. */
+  --vignette: color-mix(in srgb, #123a5a 10%, transparent);
+}
+
+[data-theme='dark'] {
+  --paper: #102a3d;
+  --grid: #17384f;
+  --rule: #2a5876;
+  --rule-sp: #1e445f;
+  --surface: #0a1e2d;
+  --ink: #dae7f0;
+  --ink-mid: #b2c9d9;
+  --ink-dim: #9fb6c7;
+  --pass: #81bbdf;
+  --fail: #ef9da8;
+  --spark: #cdb0f3;
+  --flip-bg: #e9eef2;
+  --flip-fg: #123a5a;
+  --flip-dim: #2d5270;
+  --flip-gr: #d8e3eb;
+  --scrim: color-mix(in srgb, #04101b 72%, transparent);
+  --flip-fail: #942231;
+  --vignette: color-mix(in srgb, #04101b 42%, transparent);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--code);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* ───────── scrollbars ─────────
+   Windows paints a wide, light, opaque native scrollbar that would sit on this
+   sheet like a sticker. These two declarations are the modern standard and
+   cover Chrome, Edge and Firefox; the -webkit block below is for older WebKit,
+   which ignores them. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink-dim) 70%, transparent) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink-dim) 70%, transparent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 0;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ink-mid) 75%, transparent);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+:focus-visible {
+  /* Not the fail colour. A focus ring is not a mistake, and on this sheet red
+     is the ledger's word for a fixture that did not pass. */
+  outline: 2px solid var(--pass);
+  outline-offset: 2px;
+}
+
+/* The key sheet and the verdict run on the flip palette, where --pass may sit
+   too close to the background for a ring to read. */
+.sheet :focus-visible,
+.verdict :focus-visible {
+  outline-color: var(--flip-dim);
+}
+
+/* ───────── motion ─────────
+   Everything that answers the pointer answers at the same speed. Content
+   transitions are per-element below; this is only the shared reflex. */
+a,
+button,
+select {
+  transition:
+    color var(--snap) var(--ease),
+    background-color var(--snap) var(--ease),
+    border-color var(--snap) var(--ease),
+    opacity var(--snap) var(--ease);
+}
+
+/* theme toggle and the solve flip develop rather than snap */
+body,
+.app {
+  transition:
+    background-color var(--develop) var(--ease),
+    color var(--develop) var(--ease);
+}
+
+/* content arriving: rises a hair out of the paper */
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* a verdict landing in the ledger bar */
+@keyframes mark-in {
+  from {
+    opacity: 0;
+    scale: 1.6;
+  }
+}
+
+/* WCAG 2.3.3 (AAA): all motion is decoration here, so all of it can go.
+   Durations collapse instead of animation:none so `backwards` fills and
+   transitionend events keep working. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* The hidden zod race's frame. Lives here so the loading state is styled
+   before the race's own stylesheet (in its lazy chunk) arrives. */
+.zodrace {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.zodrace-loading {
+  display: grid;
+  place-items: center;
+  font-family: var(--ui);
+  color: var(--ink-mid);
+}
+
+/* ───────── sheet ───────── */
+
+.app {
+  /* The band's height, published so the ZR-1's lane can hang off its top
+     edge without either of them knowing the other's markup. */
+  --band-h: 72px;
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--paper);
+}
+
+/* The course lives in the shell, so it survives the screen above it. Hidden
+   where the course is not the subject — but still mounted, because the ship's
+   scene is expensive to build and cheap to hide. */
+.course-dock[data-shown='off'] {
+  display: none;
+}
+
+.app::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(to right, var(--grid) 0 1px, transparent 1px var(--cell)),
+    repeating-linear-gradient(to bottom, var(--grid) 0 1px, transparent 1px var(--cell));
+  -webkit-mask-image: linear-gradient(162deg, #000 0%, #000 28%, rgb(0 0 0 / 0.18) 100%);
+  mask-image: linear-gradient(162deg, #000 0%, #000 28%, rgb(0 0 0 / 0.18) 100%);
+}
+
+/* A quiet vignette over the whole sheet — the drawing is lit at its centre
+   and falls off toward the edges, the way a blueprint curls away from the
+   lamp. z-index 1 with ::after's last-child paint order puts it above the
+   sibling bands (also z 1) but below the ship's lane (z 2): the ZR-1 flies
+   in front of the lamp's falloff, not under a veil. Sheets (z 20) and
+   toasts (z 30) still open on a clean plate above it. */
+.app::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(120% 95% at 50% 40%, transparent 58%, var(--vignette) 100%);
+}
+
+/* The title's own canyon: behind the grid's own z-index, but `::before` on a
+   stacking parent always paints before its real children regardless, so this
+   lands between the grid and everything else without a fight over numbers.
+   Always mounted — the canvas fades itself; nothing here tears it down.
+   `.app > *` below turns every direct child into a flex band — exempted here
+   with the extra specificity, the same way `.app::before` escapes it by not
+   being a real child at all. */
+.app > .title-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Grid and flex items default to min-height:auto and refuse to shrink below
+   their content, which silently pushes a scrolling region over the one below
+   it. Every band that scrolls needs this. */
+.app > * {
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  flex: none;
+}
+
+/* the workspace is the band that takes what is left */
+.app > .work,
+.app > .start,
+.app > .verdict,
+.app > .lab {
+  flex: 1;
+}
+
+/* ───────── masthead ───────── */
+
+/* Solid surface, like the editor: the header is chrome, not drawing area, so
+   the paper's grid stops here. That one change separates it from the ruled
+   picker row below. */
+.masthead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 26px;
+  padding: 4px 18px;
+  min-height: 52px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--ui);
+}
+
+/* routes park their controls here, right-aligned ahead of the tools */
+.masthead-slot {
+  margin-left: auto;
+  min-width: 0;
+}
+
+/* The name, and only the name: the mark in the chrome is typeset, not drawn. */
+.wordmark {
+  display: flex;
+  align-items: center;
+  font-family: var(--code);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* In the chrome the mark follows currentColor, so it survives the solve flip;
+   the punctuation is held back with opacity rather than a tone, for the same
+   reason. */
+.wordmark .name-del {
+  color: inherit;
+  opacity: 0.5;
+}
+
+/* The mark links home, so the row of it is the hit area — not the glyphs. */
+.wordmark a {
+  display: flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+  padding: 4px 0;
+  border-radius: 3px;
+}
+
+/* The only hover it needs: the held-back call parens come up to full ink, so
+   the name reads as the call it is at the moment you reach for it. */
+.wordmark a:hover .name-del {
+  opacity: 1;
+}
+
+/* On a phone the name gives up a little width to the nav and the tools rather
+   than wrapping the chrome onto a second row. */
+@media (max-width: 480px) {
+  .wordmark {
+    font-size: 13.5px;
+  }
+}
+
+.modes {
+  display: flex;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 300;
+}
+
+.modes {
+  gap: 14px;
+}
+
+/* Wayfinding, not controls: the pill language is reserved for things that DO
+   something — these only say where you are, so they speak as text, and the
+   current place is simply underlined. */
+.modes a {
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink-mid);
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  padding: 8px 4px;
+  white-space: nowrap;
+}
+
+.modes a:hover {
+  color: var(--ink);
+}
+
+.modes a[aria-current='page'] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.tools {
+  display: flex;
+  gap: 4px;
+}
+
+.tools button {
+  font-family: var(--ui);
+  font-size: 15px;
+  color: var(--ink-mid);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--pill);
+  width: 40px;
+  height: 36px;
+  cursor: pointer;
+}
+
+.tools button:hover {
+  border-color: var(--rule);
+  color: var(--ink);
+}
+
+/* The theme mark is drawn, not typeset: it needs the room a glyph did not. */
+.tools button svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 0 auto;
+}
+
+.tools button .guides {
+  stroke: var(--pass);
+  opacity: 0.7;
+}
+
+/* Two chrome rows where one does not fit: wordmark, nav and tools stay on the
+   first line (tools pinned right), the route's picker drops to a line of its
+   own and spends the whole width. */
+@media (max-width: 860px) {
+  .masthead {
+    gap: 0 12px;
+    padding: 4px 12px;
+  }
+
+  .modes {
+    gap: 8px;
+  }
+
+  .modes a {
+    padding: 8px 2px;
+  }
+
+  .tools {
+    margin-left: auto;
+  }
+
+  .tools button {
+    width: 36px;
+  }
+
+  .picker .count {
+    white-space: nowrap;
+  }
+
+  .masthead-slot {
+    order: 1;
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .masthead-slot:empty {
+    display: none;
+  }
+
+  .masthead-slot .picker {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 0 10px;
+  }
+
+  .picker select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+/* ───────── workspace ───────── */
+
+/* --spec-w/--spec-h are set inline once the player drags the spec's handle;
+   until then the defaults here size the pane. Children are placed explicitly
+   because the resize grip shares the spec's cell — auto-flow would step
+   around it. */
+.work {
+  display: grid;
+  grid-template-columns: var(--rail) var(--spec-w, minmax(240px, 32%)) 1fr;
+}
+
+.work > * {
+  min-height: 0;
+}
+
+.work > .rail {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.work > .spec {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.work > .editor {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.rail {
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  font-family: var(--ui);
+  /* A tall ledger squeezes this column. Without these the buttons pinned to
+     its foot spill out and sit under the course band. */
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.rail b {
+  display: block;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.rail span {
+  display: block;
+  font-size: 10px;
+  font-weight: 300;
+  color: var(--ink-mid);
+}
+
+.rail-block {
+  text-align: center;
+}
+
+.rail hr {
+  width: 18px;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 0;
+}
+
+.rail-topic {
+  /* The first thing to give when the column is short: the label is decoration,
+     the buttons under it are not. */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  font-size: 10px;
+  color: var(--ink-dim);
+  letter-spacing: 0.24em;
+}
+
+.rail-acts {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+}
+
+.rail-docs,
+.rail-hint {
+  position: relative;
+  font-family: var(--ui);
+  font-size: 11px;
+  background: none;
+  border-radius: var(--pill);
+  padding: 9px 5px;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+/* The drawn button stays small; the target does not (WCAG 2.5.5). The two sit
+   8px apart, so ±4px extensions meet without overlapping. */
+.rail-docs::after,
+.rail-hint::after {
+  content: '';
+  position: absolute;
+  inset: -4px -8px;
+}
+
+.rail-docs {
+  color: var(--ink-dim);
+  border: 1px solid var(--rule);
+}
+
+.rail-docs:hover {
+  color: var(--ink);
+  border-color: var(--ink-mid);
+}
+
+.rail-docs[aria-expanded='true'] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.rail-hint {
+  color: var(--fail);
+  border: 1px solid var(--fail);
+}
+
+.rail-hint:hover {
+  background: color-mix(in srgb, var(--fail) 10%, transparent);
+}
+
+/* The ribbon mounts only when hints unlock, so a mount-time animation is
+   exactly "pulse once on unlock". Reduced motion collapses it globally. */
+.rail-hint {
+  animation: hint-pulse 700ms var(--ease) 2;
+}
+
+@keyframes hint-pulse {
+  50% {
+    background: color-mix(in srgb, var(--fail) 18%, transparent);
+    scale: 1.12;
+  }
+}
+
+.spec {
+  border-right: 1px solid var(--rule);
+  padding: 18px 20px 18px 22px;
+  overflow: auto;
+  min-width: 0;
+}
+
+.spec pre {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.spec h2 {
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 500;
+  margin: 0 0 14px;
+  letter-spacing: -0.01em;
+}
+
+.spec ul {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  max-width: 44ch;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-mid);
+}
+
+.spec li {
+  padding-left: 13px;
+  text-indent: -13px;
+}
+
+.spec li::before {
+  content: '— ';
+  color: var(--ink-dim);
+}
+
+.spec p {
+  margin: 0 0 12px;
+  max-width: 46ch;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink-mid);
+}
+
+/* ───────── editor ───────── */
+
+.editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
+  border-left: 1px solid var(--rule);
+}
+
+/* the live surface, marked as such */
+.editor::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: var(--pass);
+  z-index: 2;
+}
+
+.editor-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  transition:
+    opacity var(--develop) var(--ease),
+    filter var(--develop) var(--ease);
+}
+
+/* A cleared editor rests: muted and inert, its live edge gone cold, so the
+   eye falls to the verdicts below and the way on. Greyed as well as faded —
+   syntax colours at low alpha still read as "on". */
+.editor.resting .editor-body {
+  opacity: 0.3;
+  filter: grayscale(0.85);
+}
+
+.editor.resting::before {
+  background: var(--rule);
+}
+
+/* the way back in, floated over the resting drawing */
+.editor-wake {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font-family: var(--ui);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--ink-dim);
+}
+
+.editor-wake span {
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  background: var(--surface);
+  padding: 9px 20px;
+  animation: fade var(--develop) var(--ease) backwards;
+}
+
+.editor-wake:hover span {
+  color: var(--ink);
+  border-color: var(--ink-mid);
+}
+
+.editor-wake:focus-visible {
+  outline: none;
+}
+
+.editor-wake:focus-visible span {
+  outline: 2px solid var(--pass);
+  outline-offset: 2px;
+}
+
+.editor-foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 24px;
+  border-top: 1px solid var(--rule-sp);
+}
+
+.status {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.status.bad {
+  color: var(--fail);
+}
+
+/* "hint unlocked", beside run — the rescue announced where the player is
+   actually looking after three failures, not only on the far rail. */
+.foot-hint {
+  font-family: var(--ui);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--fail);
+  background: none;
+  border: 1px solid var(--fail);
+  border-radius: var(--pill);
+  padding: 4px 12px;
+  cursor: pointer;
+  animation: rise var(--settle) var(--ease) backwards;
+}
+
+.foot-hint:hover {
+  background: color-mix(in srgb, var(--fail) 10%, transparent);
+}
+
+/* The ZR-1's lane: floated over the right half of whatever sheet is open,
+   fading out to the left so it never sits on top of a verdict. Hung from the
+   shell rather than from any one screen — it rides just above the course
+   band, which is a line that does not move, so walking between the title and
+   a challenge leaves the ship exactly where it was. The canvas clips it at
+   the edges, which is what lets it fly in and out of the sheet; it catches
+   no pointer. */
+.racer-lane {
+  position: absolute;
+  bottom: var(--band-h);
+  right: 0;
+  width: 52%;
+  /* 96, up from 84: the ship's pixel size rides the canvas height, so this
+     is the "a little bigger on desktop" dial — the phone override below
+     keeps its own smaller figure */
+  height: 96px;
+  max-height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+  /* The ship travels between screens rather than cutting to the new one. It
+     is moved, never resized: the canvas keeps its size, so the scene is never
+     torn down and rebuilt and the ZR-1 flies the distance instead of
+     reappearing at the far end. Slower than the sheet it crosses — this is
+     the one journey in the product. */
+  transition:
+    bottom var(--settle) var(--ease),
+    translate 900ms var(--ease);
+}
+
+/* On the title screen it flies further in, clear of the right edge, where
+   there is nothing for it to sit on top of. Opening a challenge sends it
+   back out to its lane over the ledger. The lane only ever moves sideways —
+   the climb onto the title's landscape belongs to the ship inside it. */
+.app[data-screen='title'] .racer-lane {
+  translate: -24% 0;
+  /* the ship rides above its own box here (the .run-racer climb below);
+     clipped, its cut top edge read as the ship sliding behind the rock */
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .racer-lane {
+    transition: none;
+  }
+
+  .run-racer {
+    transition: opacity var(--settle) var(--ease);
+  }
+}
+
+.run-racer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 1;
+  /* The left-edge fade lives here, not on the lane: a mask clips everything
+     outside its own border box, so on the lane it beheaded the ship the
+     moment the title's climb lifted it above the lane — the transform moves
+     this whole box, so nothing ever overflows it. */
+  mask-image: linear-gradient(to right, transparent 0, #000 22%);
+  /* The vertical leg of the title journey, split off from the lane's own
+     sideways flight and given a longer, softer run: the ship eases down
+     late, after most of the crossing, which reads as a landing approach
+     rather than the whole band dropping. */
+  transition:
+    opacity var(--settle) var(--ease),
+    transform 1300ms var(--ease);
+}
+
+/* On the title the ship rides up into the foot of the backdrop's range, so
+   ship and landscape read as one scene instead of two stacked bands. */
+.app[data-screen='title'] .run-racer {
+  transform: translateY(-24px);
+}
+
+/* Cleared: the ship boosts off (~1.1s of flare and exit), then the canyon
+   develops out after it — an empty lane still scrolling reads as unease.
+   Waking the editor brings it back on the quick transition above. */
+.run-racer.away {
+  opacity: 0;
+  transition: opacity 900ms var(--ease) 1200ms;
+}
+
+.run-racer canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* The one violet control on the sheet: run wears the energy-binder colour.
+   No shortcut glyph; the keys live in the key sheet. */
+.run {
+  position: relative;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--ui);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  color: var(--paper);
+  background: var(--spark);
+  border: 1px solid var(--spark);
+  border-radius: var(--pill);
+  padding: 11px 26px;
+  cursor: pointer;
+}
+
+.run::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.run:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.run:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* While the checks run, a spark sweeps the button — the energy binder
+   charging, not a control going grey. The streak is an overlay gradient on
+   top of the pill's own violet. */
+.run.busy:disabled {
+  opacity: 1;
+  cursor: progress;
+  background-image: linear-gradient(
+    105deg,
+    transparent 40%,
+    color-mix(in srgb, #fff 50%, transparent) 50%,
+    transparent 60%
+  );
+  background-size: 240% 100%;
+  background-repeat: no-repeat;
+  animation: run-spark 1s linear infinite;
+}
+
+@keyframes run-spark {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+/* ───────── ledger ───────── */
+
+/* A column of three: the grip, the scrolling docket, and the ZR-1's band
+   hanging from the floor. Only the middle one scrolls — the handle and the
+   ship hold still whatever the pane does. */
+.ledger {
+  border-top: 1px solid var(--rule);
+  /* Sized by its contents until the player drags it, at which point an inline
+     height takes over from this cap. */
+  max-height: 38vh;
+  min-height: 44px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ledger-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 20px 0 calc(var(--rail) + 22px);
+}
+
+/* A pane's own edge, widened into something you can catch. It sits over the
+   border rather than beside it, so the sheet gains no extra line. */
+.grip {
+  position: relative;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.grip[aria-orientation='vertical'] {
+  cursor: ew-resize;
+}
+
+.ledger > .grip {
+  flex: none;
+  z-index: 2;
+  height: 13px;
+  margin-top: -1px;
+}
+
+/* The spec's handle: its right edge while the spec is a column, its bottom
+   edge once it stacks over the editor. It shares the spec's grid cell,
+   straddling the border by half its width. */
+.spec-grip {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  align-self: stretch;
+  width: 13px;
+  translate: 50% 0;
+  z-index: 3;
+}
+
+
+.grip::after {
+  content: '';
+  position: absolute;
+  inset: 4px 0 auto;
+  height: 1px;
+  background: var(--rule);
+  opacity: 0;
+  transition: opacity 90ms linear;
+}
+
+.grip:hover::after,
+.grip:focus-visible::after {
+  opacity: 1;
+  background: var(--pass);
+}
+
+/* The separator's focus indicator is its own line, thickened to ring weight
+   (WCAG 2.4.13) — a boxed outline around a full-width 13px strip would read
+   as a misdrawn border. */
+.grip:focus-visible::after {
+  height: 2px;
+}
+
+.grip:focus-visible {
+  outline: none;
+}
+
+/* the vertical variant's line: a hairline down the middle of the strip */
+.spec-grip[aria-orientation='vertical']::after {
+  inset: 0 auto 0 6px;
+  width: 1px;
+  height: auto;
+}
+
+/* the stacked variant's line: centred, since the strip straddles the border */
+.spec-grip[aria-orientation='horizontal']::after {
+  inset: 6px 0 auto;
+}
+
+.ledger-bar {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  /* min-height, not height: the first-run coach mark sits in this bar and must
+     be able to make it taller rather than being clipped by it */
+  min-height: 40px;
+  padding: 6px 0;
+  font-size: 13px;
+  color: var(--ink-mid);
+}
+
+.ledger-bar .marks {
+  display: flex;
+  gap: 5px;
+}
+
+/* The band's name doubles as its latch: text with a turning caret, not a
+   pill — it folds the drawing, it does not act on it. */
+.ledger-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--ui);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: var(--ink-dim);
+  background: none;
+  border: 0;
+  padding: 6px 2px;
+  cursor: pointer;
+}
+
+.ledger-toggle:hover {
+  color: var(--ink);
+}
+
+.ledger-toggle::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: currentcolor;
+  clip-path: polygon(0 15%, 100% 15%, 50% 95%);
+  transition: rotate var(--snap) var(--ease);
+}
+
+.ledger-toggle[aria-expanded='false']::after {
+  rotate: -90deg;
+}
+
+/* a case not yet run is on the docket, not in question */
+.row.pending code {
+  color: var(--ink-mid);
+}
+
+.tally {
+  font-family: var(--ui);
+  font-size: 11px;
+  font-weight: 300;
+  color: var(--ink-dim);
+  padding-left: 13px;
+  border-left: 1px solid var(--rule-sp);
+}
+
+/* on a phone the marks say it; the words wrapped to three lines */
+@media (max-width: 480px) {
+  .tally {
+    display: none;
+  }
+}
+
+/* the strip's own failed-run state: never "ready · not run yet" beside a
+   red compile error */
+.bar-failed {
+  color: var(--fail);
+}
+
+/* three mark states, all legible in greyscale and under colourblindness */
+.mark {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+/* a fresh verdict stamps in; re-running to the same verdict stays still */
+.mark.ok,
+.mark.no {
+  animation: mark-in var(--settle) var(--ease) backwards;
+}
+
+.mark.ok {
+  background: var(--pass);
+}
+
+.mark.todo {
+  border: 1px solid var(--ink-dim);
+}
+
+.mark.no {
+  background: repeating-linear-gradient(45deg, var(--fail) 0 2px, transparent 2px 4px);
+  outline: 1px solid var(--fail);
+  outline-offset: -1px;
+}
+
+.rows {
+  padding-bottom: 14px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  align-items: start;
+  gap: 2px 10px;
+  padding: 4px 0;
+  border-top: 1px solid var(--rule-sp);
+  font-size: 13px;
+  animation: rise var(--settle) var(--ease) backwards;
+}
+
+/* the fixture text doubles as the expander for its explanation */
+.row-toggle {
+  position: relative;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.row-toggle:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--ink-dim);
+  text-underline-offset: 3px;
+}
+
+.row .mark {
+  margin-top: 4px;
+}
+
+.row.no {
+  color: var(--fail);
+}
+
+.row code {
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.row p {
+  grid-column: 2;
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--fail);
+  max-width: 64ch;
+  animation: rise var(--settle) var(--ease) backwards;
+}
+
+.notice {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 0 14px;
+  font-size: 13px;
+  color: var(--fail);
+  max-width: 72ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  animation: rise var(--settle) var(--ease) backwards;
+}
+
+@media (max-width: 860px) {
+  .work {
+    grid-template-columns: var(--rail) 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .work > .spec {
+    grid-column: 2;
+    grid-row: 1;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+    max-height: var(--spec-h, 34vh);
+    height: var(--spec-h, auto);
+  }
+
+  /* The band clips mid-"accepts" list; the fade says "more below", and only
+     while content actually hides past the fold (data-more set on scroll). */
+  .work > .spec[data-more='on'] {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent 100%);
+  }
+
+  .work > .rail {
+    grid-row: 1 / 3;
+  }
+
+  .work > .editor {
+    grid-column: 2;
+    grid-row: 2;
+    border-left: 0;
+  }
+
+  /* the handle moves to the spec's bottom edge */
+  .spec-grip {
+    justify-self: stretch;
+    align-self: end;
+    width: auto;
+    height: 13px;
+    translate: 0 50%;
+  }
+
+  .ledger-scroll {
+    padding-left: 18px;
+  }
+
+  /* On a phone there is no empty right half to float in, so the lane takes
+     the full width and loses some height. */
+  .racer-lane {
+    width: 100%;
+    height: 64px;
+  }
+}
+
+/* ───────── picker ───────── */
+
+/* Lives in the masthead slot: the picker is chrome, so it rides the one
+   chrome band instead of claiming a bar of its own. */
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--ui);
+  font-size: 11px;
+  color: var(--ink-mid);
+}
+
+.picker select {
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  padding: 6px 32px 6px 14px;
+  cursor: pointer;
+  /* the native caret ignores the pill's right inset, so draw our own: two
+     gradient halves forming a chevron, themed through the variables */
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ink-mid) 50%) calc(100% - 19px) 55% / 5px 5px
+      no-repeat,
+    linear-gradient(135deg, var(--ink-mid) 50%, transparent 50%) calc(100% - 14px) 55% / 5px 5px
+      no-repeat;
+}
+
+.picker select:hover {
+  border-color: var(--ink-mid);
+}
+
+.picker .count {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* presence, not a tick: the slab is already filled on the course below */
+.picker .solved-badge {
+  width: 8px;
+  height: 8px;
+  background: var(--pass);
+}
+
+.picker button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink-mid);
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  padding: 7px 15px;
+  cursor: pointer;
+}
+
+/* target extension: the buttons sit 12px apart */
+.picker button::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
+.picker button:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+
+/* Once the challenge is cleared, the way on is the loudest thing in the row —
+   given the same weight as Run, because it is the same kind of decision. */
+.picker button.go {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.picker button.go:hover:not(:disabled) {
+  color: var(--paper);
+  background: var(--pass);
+  border-color: var(--pass);
+}
+
+.picker button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ───────── the spec, in parts ───────── */
+
+.summary {
+  margin: 16px 0 0;
+  max-width: 46ch;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+/* Two stacked lists, each keyed by the colour the ledger uses for the same
+   verdict: blue accepted, red rejected. The 2px keyline is the whole device —
+   the constraints read as two sides of one sheet, not as a paragraph. */
+.rules {
+  margin: 18px 0 0;
+  max-width: 46ch;
+}
+
+.rules dt {
+  font-family: var(--ui);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  margin: 0 0 6px;
+}
+
+.rules dt.yes {
+  color: var(--pass);
+}
+
+.rules dt.no {
+  color: var(--fail);
+}
+
+.rules dd {
+  margin: 0 0 16px;
+  padding-left: 11px;
+}
+
+.rules dd.yes {
+  border-left: 2px solid var(--pass);
+}
+
+.rules dd.no {
+  border-left: 2px solid var(--fail);
+  margin-bottom: 0;
+}
+
+.rules ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-mid);
+}
+
+.rules li + li {
+  margin-top: 6px;
+}
+
+.note {
+  margin: 16px 0 0;
+  max-width: 46ch;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink-dim);
+}
+
+/* ───────── hints ───────── */
+
+.hints {
+  margin-top: 22px;
+  border-left: 2px solid var(--fail);
+  padding-left: 11px;
+  max-width: 44ch;
+}
+
+.hints p {
+  margin: 0 0 9px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--fail);
+  animation: rise var(--settle) var(--ease) backwards;
+}
+
+.hints p:last-child {
+  margin-bottom: 0;
+}
+
+/* ───────── the course ───────── */
+
+/* On the landing screen the course band joins the landscape instead of
+   sitting under a drawn rule; the line comes back on every other screen,
+   where the band needs its own edge against the sheet. */
+.app[data-screen='title'] .track {
+  border-top-color: transparent;
+}
+
+.track {
+  position: relative;
+  border-top: 1px solid var(--rule);
+  /* the drawing is 62px: the band gives it air at the sides and gets out of
+     its way top and bottom. Together with the border this is --band-h. */
+  padding: 3px 18px 6px calc(var(--rail) + 22px);
+  transition: border-top-color var(--settle) var(--ease);
+  font-family: var(--ui);
+  display: flex;
+  align-items: center;
+  gap: 30px;
+}
+
+/* The callout: day number and title for the slab under the pointer or the
+   keyboard scan. One strip riding the band's top rule — a drafting label,
+   not a box chasing the cursor. */
+.track-tip {
+  position: absolute;
+  top: -1px;
+  translate: -50% -50%;
+  z-index: 3;
+  margin: 0;
+  max-width: min(340px, calc(100vw - 24px));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  padding: 3px 9px;
+  font-size: 10px;
+  color: var(--ink);
+  pointer-events: none;
+  animation: fade var(--snap) var(--ease) backwards;
+}
+
+.track-tip b {
+  font-weight: 600;
+  margin-right: 5px;
+  color: var(--pass);
+}
+
+/* The course pans inside this; the solved count sits beside it and never
+   moves. The edge fades are a mask, not an overlay, so the slabs dissolve
+   into the paper and its grid instead of disappearing under a smear. Each
+   fade is on only while that side actually hides course (data attributes set
+   from scroll position) — a fade with nothing behind it would be a lie. */
+.track-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  --fade-start: 0px;
+  --fade-end: 0px;
+  transition:
+    --fade-start var(--settle) var(--ease),
+    --fade-end var(--settle) var(--ease);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent 100%
+  );
+}
+
+.track-scroll[data-fade-start='on'] {
+  --fade-start: 48px;
+}
+
+.track-scroll[data-fade-end='on'] {
+  --fade-end: 48px;
+}
+
+/* Registered so the fade widths interpolate: the veil slides on and off
+   instead of popping. Browsers without @property fall back to the pop. */
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.course {
+  display: block;
+  overflow: visible;
+}
+
+/* ── the rule: the drawing of the course ────────────────────────────────
+   Laid course is a heavy blue rule, course ahead a hairline. The ticks are
+   the scale and carry no numerals — at this height the tick was being
+   labelled twice. Over the laid run they cut back out of it, so the scale
+   stays countable on both sides of where you stand. */
+
+.crule .laid {
+  stroke: var(--pass);
+  stroke-width: 4;
+}
+
+.crule .ahead {
+  stroke: var(--rule);
+  stroke-width: 1.5;
+}
+
+.crule .day {
+  stroke: var(--rule);
+  stroke-width: 1;
+  transition: stroke var(--develop) var(--ease);
+}
+
+.crule .day.done {
+  stroke: color-mix(in srgb, var(--paper) 78%, transparent);
+}
+
+.crule .day.ten {
+  stroke: var(--ink-dim);
+}
+
+.crule .here {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+
+.crule .span {
+  stroke: var(--ink-dim);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+.crule text {
+  font-family: var(--ui);
+  fill: var(--ink-dim);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+
+.crule .here-num {
+  fill: var(--ink);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* The runs name the course without competing with it: a tone below the rule
+   itself, and the run you are in only one step louder than its neighbours. */
+.crule .topic {
+  fill: var(--ink-dim);
+  font-size: 9px;
+  opacity: 0.75;
+}
+
+.crule .topic.at {
+  fill: var(--ink-mid);
+  opacity: 1;
+  font-weight: 600;
+}
+
+/* One hit area per day, over its cell on the rule. Transparent: pointing at a
+   day lights the cell and names it in the callout — nothing appears under the
+   pointer that was not already drawn. */
+.cell {
+  fill: transparent;
+  transition: fill var(--snap) var(--ease);
+}
+
+.cell.link {
+  cursor: pointer;
+}
+
+.cell.hot {
+  fill: color-mix(in srgb, var(--pass) 15%, transparent);
+}
+
+/* The day in play carries the datum caret — solved or not, there is exactly
+   one place the work is. */
+.now path {
+  fill: var(--ink);
+}
+
+.now line {
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+/* the keyboard scan ring, shown only while the course has keyboard focus */
+.scan {
+  fill: none;
+  stroke: var(--pass);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+  opacity: 0;
+}
+
+.track-scroll:focus-visible .scan {
+  opacity: 1;
+}
+
+/* the scan ring is the focus indicator here; a second box around the whole
+   scroller would say nothing the ring does not */
+.track-scroll:focus-visible {
+  outline: none;
+}
+
+.racer {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 0;
+  font-size: 10px;
+  font-weight: 300;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+.racer b {
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+
+/* ───────── type diff ───────── */
+
+.typediff {
+  border-top: 1px solid var(--rule-sp);
+  padding: 10px 0 16px;
+  font-size: 12.5px;
+  animation: rise var(--settle) var(--ease) backwards;
+}
+
+.typediff-row {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 2px 0;
+}
+
+.typediff-key {
+  font-family: var(--ui);
+  font-size: 10px;
+  color: var(--ink-dim);
+  padding-top: 2px;
+}
+
+.typediff code {
+  font: inherit;
+  color: var(--ink-mid);
+  overflow-wrap: anywhere;
+}
+
+/* what your schema has that the target does not */
+.typediff .ins {
+  color: var(--pass);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+/* what the target has that your schema does not */
+.typediff .del {
+  color: var(--fail);
+  text-decoration: line-through;
+}
+
+.typediff-note {
+  margin: 8px 0 0 66px;
+  font-family: var(--ui);
+  font-size: 10px;
+  color: var(--ink-dim);
+}
+
+/* ───────── coach marks ───────── */
+
+.coach {
+  font-family: var(--ui);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--fail);
+  border-left: 2px solid var(--fail);
+  padding-left: 9px;
+  margin: 0 0 14px;
+  max-width: 30ch;
+  animation: rise var(--settle) var(--ease) backwards;
+}
+
+.editor-body > .coach {
+  margin: 14px 18px;
+}
+
+/* While Monaco's chunk is still on the wire (a few seconds on a slow phone),
+   the pane says so in draughtsman's terms: a dashed line drawing itself. */
+.editor-drafting {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  color: var(--ink-dim);
+  font-size: 13px;
+}
+
+.editor-drafting i {
+  width: 150px;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, currentColor 0 7px, transparent 7px 12px);
+  transform-origin: left;
+  animation: draft 1.5s var(--ease) infinite;
+}
+
+@keyframes draft {
+  from {
+    transform: scaleX(0);
+  }
+  65%,
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* The once-only note that the precache has landed: a plain drawn label in
+   the sheet's corner, gone again after a few seconds. */
+.offline-ready {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 30;
+  margin: 0;
+  padding: 7px 13px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink-dim);
+  font-size: 12.5px;
+  animation: fade var(--develop) var(--ease) backwards;
+}
+
+.ledger-bar .coach {
+  margin: 0 0 0 6px;
+}
+
+/* ───────── title page ─────────
+
+   Only the sheet: the name, what the thing is, and the way in. The course
+   and the ZR-1 under it belong to the shell, which is what lets them stay
+   put while this fades out and a challenge fades in. */
+
+.start {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(20px, 4vh, 38px);
+  padding: clamp(14px, 3vh, 36px) 0;
+  overflow: hidden;
+  animation: fade var(--settle) var(--ease) backwards;
+}
+
+/* The reading column. The band below is deliberately not in it — the course
+   runs the full width of the sheet. */
+.start-head,
+.start-foot {
+  width: 100%;
+  max-width: 1024px;
+  margin-inline: auto;
+  padding: 0 clamp(16px, 5vw, 76px);
+}
+
+/* One sentence, and it is an instruction: what the hundred days ask of you.
+   The only thing on the sheet set in --display, and the only thing allowed to
+   be this big — condensed and heavy enough to read as drawn lettering rather
+   than text, which is what keeps it from competing with the mono it sits
+   above. Two lines, broken in the markup rather than by the column, so the
+   break holds at every width. Set solid: the counters are tall enough that
+   1.0 closes the pair into one block without the lines touching. */
+.start h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(46px, 7vw, 88px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: 0.005em;
+  color: var(--ink);
+}
+
+.start h1 span {
+  display: block;
+}
+
+.name-ns {
+  color: var(--ink-mid);
+}
+
+.name-del {
+  color: var(--ink-dim);
+}
+
+/* Set solid, the headline leaves no room under its descenders, so the gap to
+   the prose is made here rather than inherited from the line box. */
+.start .lede {
+  max-width: 56ch;
+  margin: 24px 0 0;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--ink-mid);
+}
+
+.start .lede code {
+  color: var(--ink);
+}
+
+/* ── the way in ─────────────────────────────────────────────────────── */
+
+.start-foot {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.start .go {
+  font-family: var(--ui);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: var(--paper);
+  background: var(--spark);
+  border: 0;
+  border-radius: var(--pill);
+  padding: 13px 34px;
+  cursor: pointer;
+  transition: background var(--snap) var(--ease);
+}
+
+/* Same hover as the run button it rhymes with: the violet gives way to ink. */
+.start .go:hover {
+  background: var(--ink);
+}
+
+.start .skip {
+  font-size: 12px;
+  color: var(--ink-dim);
+  background: none;
+  border: 0;
+  padding: 6px 2px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.start .skip:hover {
+  color: var(--ink);
+}
+
+/* What is actually next. The count is on the band and is not repeated here. */
+.start-readout {
+  margin: 0;
+  font-family: var(--ui);
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--ink-dim);
+}
+
+/* Narrow: the ways in stack under each other. */
+@media (max-width: 720px) {
+  .start-foot {
+    flex-wrap: wrap;
+    gap: 14px 18px;
+  }
+
+  .start-readout {
+    flex-basis: 100%;
+  }
+}
+
+
+
+/* ───────── the solve flip ───────── */
+
+/* The one bold moment: on a solved daily the whole sheet turns to its own
+   negative — light becomes cyanotype, dark becomes paper. It is the actual
+   cyanotype process, it costs no extra palette, and it is the only thing in
+   the product that animates unprompted. */
+[data-flip='on'] .app {
+  background-color: var(--flip-bg);
+}
+
+[data-flip='on'] .app::before {
+  background-image:
+    repeating-linear-gradient(to right, var(--flip-gr) 0 1px, transparent 1px var(--cell)),
+    repeating-linear-gradient(to bottom, var(--flip-gr) 0 1px, transparent 1px var(--cell));
+}
+
+[data-flip='on'] .masthead {
+  background: transparent;
+  border-bottom-color: var(--flip-gr);
+}
+
+[data-flip='on'] .wordmark {
+  color: var(--flip-fg);
+}
+
+[data-flip='on'] .modes a {
+  color: var(--flip-dim);
+}
+
+[data-flip='on'] .modes a:hover {
+  color: var(--flip-fg);
+}
+
+[data-flip='on'] .modes a[aria-current='page'] {
+  color: var(--flip-fg);
+}
+
+[data-flip='on'] .tools button {
+  color: var(--flip-dim);
+}
+
+[data-flip='on'] .tools button:hover {
+  color: var(--flip-fg);
+  border-color: var(--flip-dim);
+}
+
+.verdict {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  padding: 24px;
+  overflow: auto;
+}
+
+.verdict > * {
+  animation: rise var(--develop) var(--ease) backwards;
+}
+
+.verdict h2 {
+  font-family: var(--ui);
+  font-size: clamp(40px, 8.5vw, 76px);
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  line-height: 0.95;
+  color: var(--flip-fg);
+  margin: 0;
+}
+
+.verdict .sub {
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--flip-dim);
+}
+
+.verdict .marks {
+  display: flex;
+  gap: 10px;
+  margin: 34px 0 0;
+}
+
+.verdict .marks i {
+  width: 28px;
+  height: 28px;
+  background: var(--flip-fg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-flip='on'] .verdict .marks i {
+    animation: stamp 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  }
+
+  .verdict .marks i:nth-child(1) {
+    animation-delay: 0.06s;
+  }
+
+  .verdict .marks i:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+
+  .verdict .marks i:nth-child(3) {
+    animation-delay: 0.22s;
+  }
+
+  .verdict .marks i:nth-child(4) {
+    animation-delay: 0.3s;
+  }
+
+  .verdict .marks i:nth-child(n + 5) {
+    animation-delay: 0.38s;
+  }
+
+  @keyframes stamp {
+    from {
+      opacity: 0;
+      transform: scale(2.4);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
+
+.verdict .streak {
+  margin: 26px 0 0;
+  font-family: var(--ui);
+  font-size: 12px;
+  color: var(--flip-dim);
+}
+
+/* the retention hook: when the next race opens, counted down to the minute */
+.verdict .next-race {
+  margin: 8px 0 0;
+  font-family: var(--ui);
+  font-size: 12px;
+  color: var(--flip-dim);
+}
+
+.verdict .acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 34px;
+}
+
+.verdict .acts button {
+  font-family: var(--ui);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  border-radius: var(--pill);
+  padding: 12px 24px;
+  cursor: pointer;
+}
+
+.verdict .primary {
+  color: var(--flip-bg);
+  background: var(--flip-fg);
+  border: 1px solid var(--flip-fg);
+}
+
+.verdict .primary:hover {
+  background: color-mix(in srgb, var(--flip-fg) 85%, var(--flip-bg));
+  border-color: color-mix(in srgb, var(--flip-fg) 85%, var(--flip-bg));
+}
+
+.verdict .ghost {
+  color: var(--flip-fg);
+  background: none;
+  border: 1px solid var(--flip-dim);
+}
+
+.verdict .ghost:hover {
+  border-color: var(--flip-fg);
+}
+
+/* unsolved daily, marked in the nav */
+.modes a .pip {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 6px;
+  vertical-align: 2px;
+  background: var(--fail);
+}
+
+/* ───────── doc links ───────── */
+
+.docs {
+  margin-top: 18px;
+  animation: rise var(--settle) var(--ease) backwards;
+}
+
+/* In the spec panel the links are a separate offer, not another constraint. */
+.spec .docs {
+  margin-top: 20px;
+  border-top: 1px solid var(--rule-sp);
+  padding-top: 14px;
+}
+
+.docs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+/* These are a link cloud, not spec constraints: unhook them from the spec
+   list's dash-and-hanging-indent, which pushed the links over their dashes. */
+.docs li {
+  padding-left: 0;
+  text-indent: 0;
+}
+
+.docs li::before {
+  content: none;
+}
+
+.docs a {
+  position: relative;
+  display: inline-block;
+  font-family: var(--ui);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--pass);
+  text-decoration: none;
+  border-bottom: 1px solid var(--pass);
+  padding-bottom: 1px;
+}
+
+.docs a::after {
+  content: '';
+  position: absolute;
+  inset: -3px -7px;
+}
+
+.docs a:hover {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+/* The precedence footnote: same register as .note, one step quieter than the
+   links it sits under. */
+/* Scoped past `.spec p`, which otherwise sets this at the spec's own size and
+   makes the footnote read as one more constraint. */
+.spec .docs-authority {
+  margin: 14px 0 0;
+  max-width: 46ch;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--ink-dim);
+}
+
+.docs-authority a {
+  color: var(--ink-dim);
+  text-underline-offset: 2px;
+}
+
+.docs-authority a:hover {
+  color: var(--ink);
+}
+
+/* inside the scroller, which already carries the pane's inset */
+.ledger .docs {
+  padding: 0 0 16px;
+  margin-top: 0;
+}
+
+/* ───────── the key sheet ───────── */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: var(--scrim);
+  animation: fade var(--settle) var(--ease) backwards;
+}
+
+.sheet {
+  background: var(--flip-bg);
+  color: var(--flip-fg);
+  border: 1px solid var(--flip-dim);
+  border-radius: var(--plate);
+  padding: 28px 32px 24px;
+  min-width: 260px;
+  animation: rise var(--settle) var(--ease) backwards;
+}
+
+.sheet h2 {
+  font-family: var(--ui);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--flip-dim);
+  margin: 0 0 16px;
+  font-weight: 500;
+}
+
+.sheet dl {
+  margin: 0 0 18px;
+}
+
+.sheet dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 16px;
+  row-gap: 0;
+  padding: 9px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--flip-dim) 35%, transparent);
+}
+
+.sheet dt {
+  min-width: 52px;
+}
+
+.sheet dd {
+  margin: 0;
+  font-size: 12px;
+  color: var(--flip-dim);
+}
+
+.sheet .ghost {
+  font-family: var(--ui);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--flip-dim);
+  background: none;
+  border: 1px solid var(--flip-dim);
+  border-radius: var(--pill);
+  padding: 9px 18px;
+  cursor: pointer;
+}
+
+.sheet .ghost:hover {
+  color: var(--flip-fg);
+  border-color: var(--flip-fg);
+}
+
+/* ───────── the user menu ─────────
+   The key sheet grown into the sheet's title block: the bound keys, then the
+   record — what this device remembers, one ruled row per section, each with
+   its own quiet way to be forgotten. Confirmation happens in place and in
+   the correction colour; no browser dialogs on this drawing. */
+
+.user-menu {
+  position: relative;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+/* the way out, drawn where every sheet keeps it */
+.menu-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  color: var(--flip-dim);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--pill);
+  cursor: pointer;
+}
+
+.menu-close svg {
+  display: block;
+  width: 26px;
+  height: 26px;
+  margin: 0 auto;
+}
+
+.menu-close:hover,
+.menu-close:active {
+  color: var(--flip-fg);
+  border-color: var(--flip-dim);
+}
+
+.record dt {
+  font-family: var(--ui);
+  font-size: 12px;
+  color: var(--flip-dim);
+}
+
+.record dd {
+  flex: 1;
+  font-size: 12px;
+  color: var(--flip-fg);
+}
+
+/* Drawn as a control rather than as another word in the row. Every other
+   thing on this sheet is text; these delete data, and a reader scanning the
+   record should be able to tell the two apart without reading either. */
+.record-act {
+  position: relative;
+  flex: none;
+  font-family: var(--ui);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--flip-dim);
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--flip-dim) 55%, transparent);
+  border-radius: var(--pill);
+  padding: 4px 12px;
+  cursor: pointer;
+  transition: color var(--snap) var(--ease), border-color var(--snap) var(--ease);
+}
+
+/* the pointer target is a control's worth, whatever the word's size */
+.record-act::after {
+  content: '';
+  position: absolute;
+  inset: -5px -4px;
+}
+
+.record-act:hover {
+  color: var(--flip-fg);
+  border-color: var(--flip-fg);
+}
+
+.record-act:active {
+  color: var(--flip-fg);
+  border-color: var(--flip-fg);
+  background: color-mix(in srgb, var(--flip-dim) 16%, transparent);
+}
+
+/* Armed, the question takes its own line. Inline, it squeezed the row's
+   sentence into four lines, and a row that reflows while you decide is a row
+   that moves the button you were about to press. */
+.record-confirm {
+  display: flex;
+  width: 100%;
+  justify-content: flex-end;
+  align-items: baseline;
+  margin-top: 10px;
+  gap: 10px;
+  font-family: var(--ui);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--flip-fail);
+}
+
+.record-confirm .is-armed,
+.record-confirm .is-armed:hover,
+.record-confirm .is-armed:active {
+  color: var(--flip-fail);
+  border-color: var(--flip-fail);
+}
+
+.record-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+/* the margin note: the one line on this sheet allowed to wink */
+.record-hint {
+  margin: 14px 0 0;
+  font-size: 11px;
+  color: var(--flip-dim);
+}
+
+/* ───────── the menu's three registers ─────────
+   Keys, the record, and the questions are not the same kind of thing, and
+   stacked they ran past the bottom of a laptop screen. Three tabs instead:
+   the sheet never scrolls, and the panel holds one height for all three so
+   switching does not resize it under the pointer.
+
+   Almost nothing here is ruled. The stack needed hairlines to say where one
+   row ended and the next began; a tab has already said which of the three you
+   are reading, and space says the rest. The sheet's own edge is the only line
+   left. */
+
+.menu-tabs {
+  display: flex;
+  gap: 4px;
+  margin: -6px 0 18px -10px;
+}
+
+/* A tab is pressable, so it is a pill — the sheet's own word for a control.
+   Selected is a filled pill rather than an underline: one more rule on a
+   sheet that just lost all of them would be the loudest thing on it. */
+.menu-tab {
+  font-family: var(--ui);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--flip-dim);
+  background: none;
+  border: none;
+  border-radius: var(--pill);
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: color var(--snap) var(--ease), background var(--snap) var(--ease);
+}
+
+.menu-tab:hover {
+  color: var(--flip-fg);
+}
+
+.menu-tab[aria-selected='true'] {
+  color: var(--flip-fg);
+  background: color-mix(in srgb, var(--flip-dim) 18%, transparent);
+}
+
+/* One height for every tab, measured from the tallest, so the sheet does not
+   jump as you walk across it. A column, so the tab that does not fill the
+   height can put its last block on the floor instead of leaving it hanging
+   under the content with the slack below. */
+.menu-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 290px;
+}
+
+/* Scoped to the panel so it outranks whatever margin the block it lands on
+   sets for itself — the colophon zeroes its own, and a flat `.menu-foot`
+   would lose to it on source order. */
+.menu-panel > .menu-foot {
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+/* No rules between rows. The gutter does the work the hairlines were doing,
+   and the rows breathe instead. */
+.user-menu dl {
+  margin: 0;
+}
+
+.user-menu dl > div {
+  border-bottom: none;
+  padding: 7px 0;
+}
+
+.user-menu dt {
+  min-width: 96px;
+}
+
+/* Where a group of keys works. The one thing the keys panel needs to say
+   beyond the keys themselves, so it is the only heading in it. */
+.key-group h3 {
+  font-family: var(--ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--flip-dim);
+  margin: 0 0 4px;
+}
+
+.key-group + .key-group {
+  margin-top: 22px;
+}
+
+/* Every cap the same size, whatever the glyph. They already shared a
+   font-size and still read as six different kinds of text: ⌘, ↵ and the
+   arrows are not in the UI face and arrive from a fallback with a shorter
+   x-height, so `⌘↵` sat visibly smaller than `Esc` beside it.
+   `font-size-adjust: from-font` scales the fallback to the first font's
+   x-height, which is the one thing that makes a mixed-face combo look like
+   one word. */
+.sheet kbd {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--ui);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--flip-fg);
+}
+
+.key-part {
+  display: inline-block;
+}
+
+/* The modifier and the key are two presses, printed with a press of space
+   between them. Stacked tight, `⌘→` read as one unfamiliar character. */
+.key-part + .key-part,
+.key-join + .key-part {
+  margin-left: 5px;
+}
+
+/* ⌘, ⌥, ⇧, ↵ and the arrows are not in the UI face. The fallback sets them
+   small and light against the letters beside them, so they are given the size
+   back here rather than left to whatever the system happens to have. */
+.is-glyph {
+  font-size: 15px;
+  line-height: 1;
+}
+
+/* the plus Windows and Linux expect between the two; nothing on a Mac */
+.key-join {
+  margin-left: 5px;
+  font-size: 10px;
+  color: var(--flip-dim);
+}
+
+.key-or {
+  font-size: 10px;
+  color: var(--flip-dim);
+  margin: 0 5px;
+}
+
+.faq summary {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 9px 0;
+  font-size: 12px;
+  color: var(--flip-fg);
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The marker carries the state, in the gutter the keys and the record share.
+   A + that becomes a − says which way the row will move; a rotating chevron
+   is decoration that says the same thing more slowly. */
+.faq summary::before {
+  content: '+';
+  flex: none;
+  width: 20px;
+  font-family: var(--ui);
+  font-size: 12px;
+  color: var(--flip-dim);
+}
+
+.faq[open] summary::before {
+  content: '−';
+}
+
+.faq summary:hover,
+.faq summary:hover::before {
+  color: var(--flip-fg);
+}
+
+.faq-answer {
+  padding: 0 0 10px 36px;
+  animation: rise var(--settle) var(--ease) backwards;
+}
+
+.faq-answer p {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 11.5px;
+  line-height: 1.75;
+  color: var(--flip-dim);
+}
+
+.faq-answer p + p {
+  margin-top: 8px;
+}
+
+.faq-answer a {
+  color: var(--flip-dim);
+  text-underline-offset: 2px;
+}
+
+.faq-answer a:hover {
+  color: var(--flip-fg);
+}
+
+/* What the build is, stated once and not folded away: two facts are not a
+   wall of text, and hiding them behind a click costs more than it saves. */
+.colophon {
+  margin: 0;
+  font-family: var(--ui);
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: var(--flip-dim);
+}
+
+/* ───────── the solve sheet ─────────
+   A cleared practice challenge gets a small plate on the flip palette — the
+   key sheet's language, not a new one. The daily keeps its whole-sheet flip;
+   this is the pocket version. */
+
+.solve-sheet {
+  text-align: center;
+  padding: 30px 44px 26px;
+}
+
+.solve-sheet h2 {
+  font-family: var(--ui);
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  color: var(--flip-fg);
+  margin: 0;
+}
+
+.solve-sheet .marks {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.solve-sheet .marks i {
+  width: 14px;
+  height: 14px;
+  background: var(--flip-fg);
+  animation: mark-in var(--settle) var(--ease) backwards;
+  animation-delay: calc(var(--i) * 60ms);
+}
+
+.solve-sheet .solve-sub {
+  margin: 14px 0 0;
+  font-family: var(--ui);
+  font-size: 12px;
+  color: var(--flip-dim);
+}
+
+.solve-sheet .acts {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.solve-sheet .solve-primary {
+  font-family: var(--ui);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  color: var(--flip-bg);
+  background: var(--flip-fg);
+  border: 1px solid var(--flip-fg);
+  border-radius: var(--pill);
+  padding: 11px 22px;
+  cursor: pointer;
+}
+
+.solve-sheet .solve-primary:hover {
+  background: color-mix(in srgb, var(--flip-fg) 85%, var(--flip-bg));
+  border-color: color-mix(in srgb, var(--flip-fg) 85%, var(--flip-bg));
+}
+
+/* ───────── lab: the racer bench ─────────
+   The canvas is the sheet's whole working area. The controls sit in a drawing
+   title block docked flush into the bottom-right corner, ruled like the rest
+   of the sheet: part of the page, not a panel floating over it. */
+
+.lab {
+  position: relative;
+  overflow: hidden;
+}
+
+.lab-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.racer-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.racer-fallback {
+  margin: 0;
+  padding: 24px;
+  font-family: var(--ui);
+  font-size: 13px;
+  color: var(--ink-mid);
+}
+
+.title-block {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(460px, 100%);
+  background: var(--paper);
+  border-top: 1px solid var(--ink);
+  border-left: 1px solid var(--ink);
+  font-family: var(--ui);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.tb-row {
+  display: flex;
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.tb-row:first-child {
+  border-top: none;
+}
+
+.tb-row > * + * {
+  border-left: 1px solid var(--rule);
+}
+
+.title-block button {
+  font: inherit;
+  color: var(--ink-mid);
+  background: none;
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.title-block button:hover {
+  color: var(--ink);
+  background: var(--grid);
+}
+
+.title-block button:focus-visible {
+  outline-offset: -2px;
+}
+
+.title-block kbd {
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--ink-dim);
+  margin-left: 6px;
+}
+
+.tb-designation {
+  align-items: stretch;
+}
+
+.tb-mark {
+  padding: 10px 14px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.tb-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  font-weight: 300;
+  color: var(--ink-mid);
+}
+
+.title-block .tb-reset {
+  padding: 0 14px;
+}
+
+.tb-triggers button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 14px 10px;
+}
+
+.tb-event {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tb-cause {
+  font-family: var(--code);
+  font-size: 11px;
+  color: var(--ink-mid);
+}
+
+.tb-telemetry > div {
+  flex: 1;
+  padding: 7px 14px 9px;
+}
+
+.tb-telemetry dt {
+  font-weight: 300;
+  font-size: 11px;
+  color: var(--ink-mid);
+}
+
+.tb-telemetry dd {
+  margin: 2px 0 0;
+  font-family: var(--code);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-telemetry dd[data-state='hit'],
+.tb-telemetry dd[data-state='stalled'],
+.tb-telemetry dd[data-state='limping'] {
+  color: var(--fail);
+}
+
+.tb-telemetry > .tb-hull {
+  flex: 1.4;
+}
+
+.tb-marks {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+.tb-marks i {
+  width: 7px;
+  height: 11px;
+}
+
+.tb-marks .ok {
+  background: var(--pass);
+}
+
+.tb-marks .hurt {
+  background: repeating-linear-gradient(45deg, var(--fail) 0 2px, transparent 2px 4px);
+  outline: 1px solid var(--fail);
+  outline-offset: -1px;
+}
+
+@media (max-width: 560px) {
+  .title-block {
+    border-left: none;
+  }
+
+  .tb-triggers {
+    flex-wrap: wrap;
+  }
+
+  .tb-triggers button {
+    flex: 1 1 50%;
+  }
+
+  .tb-triggers button:nth-child(3) {
+    border-left: none;
+  }
+
+  .tb-triggers button:nth-child(n + 3) {
+    border-top: 1px solid var(--rule);
+  }
+}

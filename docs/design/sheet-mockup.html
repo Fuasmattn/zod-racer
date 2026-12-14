@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zod Race — sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@300;400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:   #E9EEF2;
+    --grid:    #DDE7EE;
+    --rule:    #AFC4D2;
+    --rule-sp: #CAD9E4;
+    --surface: #FBFDFE;
+    --ink:     #123A5A;
+    --ink-mid: #52799A;
+    --ink-dim: #90ACC2;
+    --pass:    #15618F;
+    --fail:    #B4293B;
+    --flip-bg: #123A5A;
+    --flip-fg: #E9EEF2;
+    --flip-dim:#8FB4CE;
+    --flip-gr: #1B4C70;
+
+    --ui:   "Martian Mono", ui-monospace, monospace;
+    --code: "Spline Sans Mono", ui-monospace, monospace;
+    --cell: 8px;
+    --rail: 56px;
+    --tick: 15px;
+    --gap:  5px;
+  }
+
+  [data-theme="dark"] {
+    --paper:   #102A3D;
+    --grid:    #17384F;
+    --rule:    #2A5876;
+    --rule-sp: #1E445F;
+    --surface: #0A1E2D;
+    --ink:     #DAE7F0;
+    --ink-mid: #8AAAC2;
+    --ink-dim: #5B7E99;
+    --pass:    #5BA8D8;
+    --fail:    #E8707F;
+    --flip-bg: #E9EEF2;
+    --flip-fg: #123A5A;
+    --flip-dim:#52799A;
+    --flip-gr: #D8E3EB;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--code);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  /* workspace on top, track in the reclaimed band, ledger last */
+  .app {
+    position: relative;
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto 1fr auto auto;
+    background-color: var(--paper);
+  }
+  .app::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image:
+      repeating-linear-gradient(to right,  var(--grid) 0 1px, transparent 1px var(--cell)),
+      repeating-linear-gradient(to bottom, var(--grid) 0 1px, transparent 1px var(--cell));
+    -webkit-mask-image: linear-gradient(162deg, #000 0%, #000 28%, rgba(0,0,0,.18) 100%);
+            mask-image: linear-gradient(162deg, #000 0%, #000 28%, rgba(0,0,0,.18) 100%);
+  }
+  .app > * { position: relative; z-index: 1; min-height: 0; }
+
+  /* ───────── masthead ───────── */
+
+  .masthead {
+    display: flex; align-items: center; gap: 26px;
+    padding: 0 18px; height: 46px;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--ui);
+  }
+  .wordmark { font-size: 14px; font-weight: 600; letter-spacing: .17em; margin: 0; }
+  .modes { display: flex; gap: 2px; font-size: 12px; font-weight: 300; }
+  .modes button { font: inherit; color: var(--ink-mid); background: none; border: 0; border-radius: 0; padding: 4px 10px; cursor: pointer; }
+  .modes button[aria-current] { color: var(--paper); background: var(--ink); }
+  .tools { margin-left: auto; display: flex; gap: 4px; }
+  .tools button {
+    font-family: var(--ui); font-size: 13px; color: var(--ink-mid);
+    background: none; border: 1px solid transparent; border-radius: 0;
+    width: 30px; height: 26px; cursor: pointer;
+  }
+  .tools button:hover { border-color: var(--rule); color: var(--ink); }
+
+  /* ───────── workspace ───────── */
+
+  .work { display: grid; grid-template-columns: var(--rail) minmax(240px, 32%) 1fr; }
+  .work > * { min-height: 0; }
+
+  .rail {
+    border-right: 1px solid var(--rule);
+    display: flex; flex-direction: column; align-items: center;
+    gap: 14px; padding: 14px 0; font-family: var(--ui);
+  }
+  .rail b { display: block; font-size: 20px; font-weight: 600; letter-spacing: -.04em; line-height: 1.05; }
+  .rail span { display: block; font-size: 10px; font-weight: 300; color: var(--ink-mid); }
+  .rail-block { text-align: center; }
+  .rail hr { width: 18px; border: 0; border-top: 1px solid var(--rule); margin: 0; }
+  .rail-topic { writing-mode: vertical-rl; font-size: 10px; color: var(--ink-dim); letter-spacing: .24em; }
+  .rail-hint {
+    margin-top: auto; font-family: var(--ui); font-size: 10px; color: var(--fail);
+    background: none; border: 1px solid var(--fail); border-radius: 0;
+    padding: 5px 4px; writing-mode: vertical-rl; letter-spacing: .12em; cursor: pointer;
+  }
+
+  .spec { border-right: 1px solid var(--rule); padding: 18px 20px 18px 22px; overflow: auto; min-width: 0; }
+  .spec pre { margin: 0; font-size: 14px; line-height: 1.65; white-space: pre; }
+  .spec ul { margin: 16px 0 0; padding: 0; list-style: none; max-width: 44ch; font-size: 13px; line-height: 1.65; color: var(--ink-mid); }
+  .spec li { padding-left: 13px; text-indent: -13px; }
+  .spec li::before { content: "— "; color: var(--ink-dim); }
+
+  .editor {
+    position: relative; display: flex; flex-direction: column; min-width: 0;
+    background: var(--surface); border-left: 1px solid var(--rule);
+  }
+  .editor::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--pass); }
+  .editor-body { flex: 1; min-height: 0; padding: 18px 24px; overflow: auto; }
+  .editor pre { margin: 0; font-size: 15px; line-height: 1.7; white-space: pre; }
+  .kw  { color: var(--ink-dim); }
+  .str { color: var(--pass); }
+  .caret { display: inline-block; width: 8px; height: 1.15em; vertical-align: text-bottom; background: var(--pass); }
+  @media (prefers-reduced-motion: no-preference) {
+    .caret { animation: blink 1.1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+  }
+  .editor-foot { display: flex; align-items: center; gap: 14px; padding: 9px 24px; border-top: 1px solid var(--rule-sp); }
+  .status { font-size: 12px; color: var(--ink-dim); }
+  .run {
+    margin-left: auto; font-family: var(--ui); font-size: 12px; letter-spacing: .05em;
+    color: var(--paper); background: var(--ink); border: 1px solid var(--ink);
+    border-radius: 0; padding: 7px 18px; cursor: pointer;
+  }
+  .run:hover { background: var(--pass); border-color: var(--pass); }
+  .run kbd { font: inherit; opacity: .5; margin-left: 10px; }
+
+  /* ═══════════ the circuit ═══════════ */
+  /* one course through every tier, drawn as a row of slabs on a rule */
+
+  .track {
+    border-top: 1px solid var(--rule);
+    padding: 13px 18px 13px calc(var(--rail) + 22px);
+    font-family: var(--ui);
+    display: flex;
+    align-items: center;
+    gap: 30px;
+  }
+  .circuit { flex: none; overflow: visible; }
+
+  /* three states, and no fourth: laid, in play, plotted */
+  .ground    { stroke: var(--rule); stroke-width: 1.5; }
+  .slot      { fill: none; stroke: var(--ink-dim); stroke-width: 1; }
+  .slot.done { fill: var(--pass); stroke: var(--pass); }
+  .slot.now  { stroke: var(--ink); stroke-width: 1.4; }
+  .dim       { stroke: var(--ink-dim); stroke-width: 1; }
+  .tier      { fill: var(--ink-mid); font-size: 8.5px; letter-spacing: .07em; font-family: var(--ui); }
+
+  .racer { display: flex; align-items: baseline; gap: 9px; font-size: 10px; font-weight: 300; color: var(--ink-dim); }
+  .racer b { font-size: 22px; font-weight: 500; color: var(--ink); letter-spacing: -.02em; }
+  .racer .who {
+    font: inherit; color: var(--ink-mid); background: none;
+    border: 0; border-bottom: 1px dashed var(--ink-dim); padding: 0 1px; cursor: text;
+  }
+
+  /* ───────── ledger ───────── */
+
+  .ledger {
+    border-top: 1px solid var(--rule);
+    padding: 0 20px 0 calc(var(--rail) + 22px);
+    max-height: 38vh; overflow: auto;
+  }
+  .ledger-bar { display: flex; align-items: center; gap: 13px; height: 40px; font-size: 13px; color: var(--ink-mid); }
+  .ledger-bar .marks { display: flex; gap: 5px; }
+  .tally {
+    font-family: var(--ui); font-size: 11px; font-weight: 300; color: var(--ink-dim);
+    padding-left: 13px; border-left: 1px solid var(--rule-sp);
+  }
+  .mark { width: 12px; height: 12px; flex: none; }
+  .mark.ok   { background: var(--pass); }
+  .mark.todo { border: 1px solid var(--ink-dim); }
+  .mark.no {
+    background: repeating-linear-gradient(45deg, var(--fail) 0 2px, transparent 2px 4px);
+    outline: 1px solid var(--fail); outline-offset: -1px;
+  }
+  .rows { padding-bottom: 14px; }
+  .row {
+    display: grid; grid-template-columns: 20px 1fr; align-items: start;
+    gap: 2px 10px; padding: 4px 0; border-top: 1px solid var(--rule-sp); font-size: 13px;
+  }
+  .row .mark { margin-top: 4px; }
+  .row.no { color: var(--fail); }
+  .row p { grid-column: 2; margin: 2px 0 0; font-size: 12.5px; color: var(--fail); max-width: 64ch; }
+
+  /* ───────── coach marks ───────── */
+
+  .coach {
+    font-family: var(--ui); font-size: 11px; line-height: 1.5; color: var(--fail);
+    border-left: 2px solid var(--fail); padding-left: 9px; margin: 0 0 14px; max-width: 30ch;
+  }
+  .ledger-bar .coach { margin: 0 0 0 6px; }
+
+  /* ───────── view switching ───────── */
+
+  .start, .verdict { display: none; }
+  body[data-view="start"] .masthead,
+  body[data-view="start"] .track,
+  body[data-view="start"] .work,
+  body[data-view="start"] .ledger,
+  body[data-view="solved"] .track,
+  body[data-view="solved"] .work,
+  body[data-view="solved"] .ledger { display: none; }
+  body[data-view="start"]  .start { display: grid; }
+  body[data-view="solved"] .verdict { display: grid; }
+  body[data-view="start"]  .app { grid-template-rows: 1fr; }
+  body[data-view="solved"] .app { grid-template-rows: auto 1fr; }
+
+  body[data-view="play"] .rows,
+  body[data-view="coach"] .rows { display: none; }
+  body[data-view="results"] .ledger-bar .pending { display: none; }
+  body:not([data-view="results"]) .ledger-bar .done { display: none; }
+  body:not([data-view="results"]) .editor .solved-src,
+  body[data-view="results"] .editor .starter-src { display: none; }
+  body:not([data-view="coach"]) .coach { display: none; }
+  body:not([data-view="results"]) .rail-hint { visibility: hidden; }
+
+  /* ───────── start screen ───────── */
+
+  .start { place-content: center; justify-items: center; text-align: center; padding: 24px; }
+  .start h1 { font-family: var(--ui); font-size: clamp(32px, 6vw, 56px); font-weight: 600; letter-spacing: -.05em; margin: 0; }
+  .start .lede { max-width: 48ch; margin: 18px 0 0; font-size: 14.5px; line-height: 1.7; color: var(--ink-mid); }
+  .demo {
+    margin: 36px 0 0; border: 1px solid var(--rule); background: var(--surface);
+    padding: 16px 20px; text-align: left; font-size: 13.5px; line-height: 1.8; min-width: min(420px, 90vw);
+  }
+  .demo .lbl { color: var(--ink-dim); font-size: 11px; font-family: var(--ui); }
+  .demo .marks { display: flex; gap: 5px; margin-top: 10px; }
+  .start .go {
+    margin-top: 32px; font-family: var(--ui); font-size: 13px; letter-spacing: .06em;
+    color: var(--paper); background: var(--ink); border: 0; border-radius: 0; padding: 10px 26px; cursor: pointer;
+  }
+  .start .skip { margin-top: 13px; font-size: 12px; color: var(--ink-dim); background: none; border: 0; cursor: pointer; text-decoration: underline; }
+
+  /* ───────── verdict ───────── */
+
+  body[data-view="solved"] .app { background-color: var(--flip-bg); }
+  body[data-view="solved"] .app::before {
+    background-image:
+      repeating-linear-gradient(to right,  var(--flip-gr) 0 1px, transparent 1px var(--cell)),
+      repeating-linear-gradient(to bottom, var(--flip-gr) 0 1px, transparent 1px var(--cell));
+  }
+  body[data-view="solved"] .masthead { border-bottom-color: var(--flip-gr); }
+  body[data-view="solved"] .wordmark { color: var(--flip-fg); }
+  body[data-view="solved"] .modes button { color: var(--flip-dim); }
+  body[data-view="solved"] .modes button[aria-current] { background: var(--flip-fg); color: var(--flip-bg); }
+  body[data-view="solved"] .tools button { color: var(--flip-dim); }
+
+  .verdict { place-content: center; justify-items: center; text-align: center; padding: 24px; }
+  .verdict h2 {
+    font-family: var(--ui); font-size: clamp(40px, 8.5vw, 76px); font-weight: 600;
+    letter-spacing: -.055em; line-height: .95; color: var(--flip-fg); margin: 0;
+  }
+  .verdict .sub { margin: 16px 0 0; font-size: 14px; color: var(--flip-dim); }
+  .verdict .marks { display: flex; gap: 10px; margin: 34px 0 0; }
+  .verdict .marks i { width: 28px; height: 28px; background: var(--flip-fg); }
+  @media (prefers-reduced-motion: no-preference) {
+    body[data-view="solved"] .verdict .marks i { animation: stamp .26s cubic-bezier(.2,.9,.3,1) backwards; }
+    .verdict .marks i:nth-child(1) { animation-delay: .06s; }
+    .verdict .marks i:nth-child(2) { animation-delay: .14s; }
+    .verdict .marks i:nth-child(3) { animation-delay: .22s; }
+    .verdict .marks i:nth-child(4) { animation-delay: .30s; }
+    @keyframes stamp { from { opacity: 0; transform: scale(2.4); } to { opacity: 1; transform: scale(1); } }
+  }
+  .verdict .advance {
+    display: flex; align-items: center; gap: 5px;
+    margin: 34px 0 0; font-family: var(--ui); font-size: 10px; color: var(--flip-dim);
+  }
+  .verdict .advance i { position: relative; width: 13px; height: 13px; border: 1px solid var(--flip-dim); }
+  .verdict .advance i.done { background: var(--flip-fg); border-color: var(--flip-fg); }
+  /* the slab this challenge just earned — ringed, so it is findable in the row */
+  .verdict .advance i.new {
+    background: var(--flip-fg); border-color: var(--flip-fg);
+    outline: 1px solid var(--flip-dim); outline-offset: 2px;
+  }
+  .verdict .advance span { margin-left: 10px; }
+  .verdict .acts { display: flex; gap: 10px; margin-top: 34px; }
+  .verdict .acts button { font-family: var(--ui); font-size: 12px; letter-spacing: .05em; border-radius: 0; padding: 9px 20px; cursor: pointer; }
+  .verdict .primary { color: var(--flip-bg); background: var(--flip-fg); border: 1px solid var(--flip-fg); }
+  .verdict .ghost   { color: var(--flip-fg); background: none; border: 1px solid var(--flip-dim); }
+
+  :focus-visible { outline: 2px solid var(--fail); outline-offset: 2px; }
+
+  /* mockup scaffolding — not part of the design */
+  .sw { position: fixed; right: 10px; bottom: 10px; z-index: 50; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; font: 11px/1 system-ui, sans-serif; }
+  .sw div { display: flex; gap: 4px; background: #222; padding: 5px; border-radius: 4px; }
+  .sw button { font: inherit; color: #bbb; background: #333; border: 0; border-radius: 3px; padding: 5px 8px; cursor: pointer; }
+  .sw button[data-on] { background: #fff; color: #111; }
+  .sw b { color: #777; font-weight: 400; align-self: center; padding: 0 4px; }
+
+  @media (max-width: 860px) {
+    .work { grid-template-columns: var(--rail) 1fr; grid-template-rows: auto 1fr; }
+    .spec { grid-column: 2; border-right: 0; border-bottom: 1px solid var(--rule); }
+    .rail { grid-row: 1 / 3; }
+    .editor { grid-column: 2; border-left: 0; }
+    .track, .ledger { padding-left: 18px; }
+  }
+</style>
+</head>
+<body data-view="play" data-mode="practice">
+
+
+<div class="app">
+
+  <header class="masthead">
+    <h1 class="wordmark">ZOD RACE</h1>
+    <nav class="modes">
+      <button type="button" data-mode="practice" aria-current="page">practice</button>
+      <button type="button" data-mode="daily">daily</button>
+    </nav>
+    <div class="tools">
+      <button type="button" id="theme" title="Theme">☾</button>
+      <button type="button" title="Settings">⚙</button>
+    </div>
+  </header>
+
+  <!-- start screen -->
+  <section class="start">
+    <h1>ZOD RACE</h1>
+    <p class="lede">Read a type. Write the Zod schema that matches it. Hidden test cases decide whether you got it — not style, only behaviour.</p>
+    <div class="demo">
+      <div class="lbl">they show you</div>
+      <div>type Name = string</div>
+      <div class="lbl" style="margin-top:12px">you write</div>
+      <div>export const schema = z.string()</div>
+      <div class="marks"><i class="mark ok"></i><i class="mark ok"></i><i class="mark ok"></i><i class="mark ok"></i></div>
+    </div>
+    <button class="go" type="button" data-go="coach">start</button>
+    <button class="skip" type="button" data-go="play">I've played before</button>
+  </section>
+
+  <!-- workspace -->
+  <div class="work">
+
+    <div class="rail">
+      <div class="rail-block"><b>03</b><span>of 07</span></div>
+      <hr>
+      <div class="rail-block"><b>2</b><span>tier</span></div>
+      <hr>
+      <div class="rail-block"><b>2</b><span>tries</span></div>
+      <hr>
+      <div class="rail-topic">composition</div>
+      <button class="rail-hint" type="button">hint 1 / 3</button>
+    </div>
+
+    <section class="spec">
+      <p class="coach">match this exactly</p>
+<pre>type User = {
+  id: string
+  email: string
+  age?: number
+}</pre>
+      <ul>
+        <li>email has to look like an email</li>
+        <li>age, when it is there, is zero or more</li>
+        <li>empty strings are rejected</li>
+      </ul>
+    </section>
+
+    <section class="editor">
+      <div class="editor-body">
+        <p class="coach">write your schema here</p>
+<pre class="starter-src"><span class="kw">import</span> { z } <span class="kw">from</span> <span class="str">"zod"</span>
+
+<span class="kw">export const</span> schema = z.<span class="caret"></span></pre>
+<pre class="solved-src"><span class="kw">import</span> { z } <span class="kw">from</span> <span class="str">"zod"</span>
+
+<span class="kw">export const</span> schema = z.object({
+  id: z.string(),
+  email: z.string().email(),
+})<span class="caret"></span></pre>
+      </div>
+      <div class="editor-foot">
+        <span class="status">TypeScript</span>
+        <button class="run" type="button" id="run">run<kbd>⌘↵</kbd></button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- the course: one row of slabs through every tier, your distance only -->
+  <section class="track">
+    <svg class="circuit" id="circuit" role="img" aria-label="Course progress: 7 of 15 solved"></svg>
+
+    <div class="racer">
+      <b>7</b><span>of 15 solved</span>
+      <button class="who" type="button" title="Click to rename">racer 7f3a</button>
+    </div>
+  </section>
+
+  <!-- ledger -->
+  <section class="ledger">
+    <div class="ledger-bar">
+      <div class="marks">
+        <i class="mark todo pending"></i><i class="mark todo pending"></i>
+        <i class="mark todo pending"></i><i class="mark todo pending"></i>
+        <i class="mark ok done"></i><i class="mark ok done"></i>
+        <i class="mark no done"></i><i class="mark ok done"></i>
+      </div>
+      <span class="pending">4 cases ready</span>
+      <span class="done">1 case to fix</span>
+      <span class="tally pending">not run yet</span>
+      <span class="tally done">3 of 4 pass</span>
+      <p class="coach">these decide if you got it</p>
+    </div>
+    <div class="rows">
+      <div class="row"><i class="mark ok"></i><code>{ id: "u_1", email: "a@b.co" }</code></div>
+      <div class="row"><i class="mark ok"></i><code>{ id: "u_1", email: "a@b.co", age: 30 }</code></div>
+      <div class="row no">
+        <i class="mark no"></i>
+        <code>{ id: "u_1", email: "a@b.co", age: -1 }</code>
+        <p>Should have been rejected. Your schema accepted it.</p>
+      </div>
+      <div class="row"><i class="mark ok"></i><code>{ id: "u_1", email: "not-an-email" }</code></div>
+    </div>
+  </section>
+
+  <!-- verdict -->
+  <section class="verdict">
+    <h2>Cleared</h2>
+    <p class="sub">All four cases pass. Third try.</p>
+    <div class="marks"><i></i><i></i><i></i><i></i></div>
+    <div class="advance">
+      <i class="done"></i><i class="done"></i>
+      <i class="new"></i>
+      <i></i><i></i><i></i><i></i>
+      <span>composition 3 of 7</span>
+    </div>
+    <div class="acts">
+      <button class="primary" type="button" data-go="play">next challenge</button>
+      <button class="ghost" type="button">copy result</button>
+    </div>
+  </section>
+
+</div>
+
+<nav class="sw">
+  <div>
+    <b>state</b>
+    <button type="button" data-view="start">start</button>
+    <button type="button" data-view="coach">coach</button>
+    <button type="button" data-view="play">play</button>
+    <button type="button" data-view="results">results</button>
+    <button type="button" data-view="solved">solved</button>
+  </div>
+</nav>
+
+<script>
+  const mark = (sel, attr, val) =>
+    document.querySelectorAll(sel).forEach(b => b.toggleAttribute('data-on', b.dataset[attr] === val));
+
+  const setView = v => { document.body.dataset.view = v; mark('.sw [data-view]', 'view', v); };
+
+  document.querySelectorAll('.sw [data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => setView(b.dataset.go)));
+
+  document.getElementById('run').addEventListener('click', () =>
+    setView(document.body.dataset.view === 'results' ? 'solved' : 'results'));
+
+  document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => {
+    document.body.dataset.mode = b.dataset.mode;
+    document.querySelectorAll('.modes button').forEach(o => o.toggleAttribute('aria-current', o === b));
+  }));
+
+  document.getElementById('theme').addEventListener('click', () => {
+    const r = document.documentElement;
+    r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark';
+  });
+
+  document.querySelector('.who').addEventListener('click', e => {
+    const name = prompt('Name your racer', e.target.textContent);
+    if (name) e.target.textContent = name.slice(0, 18);
+  });
+
+  /* ── the course ────────────────────────────────────────────────
+     One row of slabs through every tier, in order, left to right.  */
+
+  const TIERS = [
+    { name: 'primitives',  n: 5 },
+    { name: 'composition', n: 7 },
+    { name: 'behaviour',   n: 3 },
+  ];
+  const TOTAL  = TIERS.reduce((a, t) => a + t.n, 0);
+  const SOLVED = 7;                       // index of the current challenge
+
+  const X0 = 3;
+  const SP = 26;   // pitch between challenges
+  const SW = 20;   // slab width
+  const RT = 3;    // slab row, top
+  const RH = 13;   // slab depth
+  const RB = RT + RH;
+
+  // tier spans, drawn as dimension lines under the course
+  function dims(DY) {
+    let out = '', idx = 0;
+    for (const t of TIERS) {
+      const a = X0 + idx * SP + 2, b = X0 + (idx + t.n) * SP - 2;
+      const done = Math.max(0, Math.min(t.n, SOLVED - idx));
+      out +=
+        `<line class="dim" x1="${a}" y1="${DY}" x2="${b}" y2="${DY}"/>` +
+        `<line class="dim" x1="${a}" y1="${DY - 3.5}" x2="${a}" y2="${DY + 3.5}"/>` +
+        `<line class="dim" x1="${b}" y1="${DY - 3.5}" x2="${b}" y2="${DY + 3.5}"/>` +
+        `<text class="tier" x="${(a + b) / 2}" y="${DY + 14}" text-anchor="middle">${t.name} ${done}/${t.n}</text>`;
+      idx += t.n;
+    }
+    return out;
+  }
+
+  // The course is one row of slabs on a rule. A solved challenge is a slab laid
+  // down; the one you are on is outlined in full ink; what is left is plotted but
+  // unpaved. No vehicle, no finish flag — the row is read left to right and the
+  // last slab is the end of it.
+  function drawCourse() {
+    const svg = document.getElementById('circuit');
+    if (!svg) return;
+    const endX = X0 + TOTAL * SP;
+    const mid  = i => X0 + i * SP + SP / 2;
+    let out = '';
+
+    for (let i = 0; i < TOTAL; i++) {
+      const state = i < SOLVED ? ' done' : i === SOLVED ? ' now' : '';
+      out += `<rect class="slot${state}" x="${mid(i) - SW / 2}" y="${RT}" width="${SW}" height="${RH}"/>`;
+    }
+    out += `<line class="ground" x1="${X0}" y1="${RB + .5}" x2="${endX - 3}" y2="${RB + .5}"/>`;
+    out += dims(RB + 13);
+
+    const w = endX, h = RB + 31;
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.setAttribute('width', w);
+    svg.setAttribute('height', h);
+    svg.innerHTML = out;
+  }
+
+  drawCourse();
+
+  setView('play');
+</script>
+
+</body>
+</html>

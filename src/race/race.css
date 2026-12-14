@@ -1,0 +1,91 @@
+/* The hidden zod race. Same sheet, same inks: the HUD is the drawing's own furniture. */
+
+.zodrace:focus { outline: none; }
+.pr-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pr-status { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--ui); color: var(--ink-mid); padding: 2rem; text-align: center; }
+.pr-hud { position: absolute; inset: 0; pointer-events: none; font-family: var(--ui); color: var(--ink); font-variant-numeric: tabular-nums; }
+.pr-hud[hidden] { display: none; }
+.pr-hud button, .pr-finish button { pointer-events: auto; }
+
+.pr-panel, .pr-instruments, .pr-title, .pr-tools button, .pr-callout, .pr-finish-sheet {
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  border: 1px solid var(--ink);
+}
+kbd { font-family: var(--ui); font-size: 0.75em; color: var(--ink-mid); border: 1px solid var(--rule); padding: 0 4px; margin-left: 6px; }
+
+.pr-tools { position: absolute; top: 16px; left: 16px; display: flex; gap: 8px; }
+.pr-tools button { font: 400 12px var(--ui); color: var(--ink-mid); padding: 6px 10px; cursor: pointer; }
+
+/* instruments, bottom left */
+.pr-instruments { position: absolute; left: 16px; bottom: 16px; width: 280px; padding: 12px 14px; display: grid; gap: 10px; }
+.pr-speed { display: flex; align-items: baseline; gap: 8px; }
+.pr-speed b { font-weight: 600; font-size: clamp(40px, 5.5vw, 68px); line-height: 1; }
+.pr-speed span { color: var(--ink-mid); font-size: 13px; }
+.pr-scale { position: relative; height: 12px; background: repeating-linear-gradient(90deg, var(--ink-dim) 0 1px, transparent 1px 10%); border-bottom: 1px solid var(--ink-dim); }
+.pr-scale i { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--ink); }
+.pr-gauge { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-mid); }
+.pr-heat { position: relative; height: 12px; border: 1px solid var(--ink); background: linear-gradient(90deg, transparent 75%, color-mix(in srgb, var(--fail) 14%, transparent) 75%); }
+.pr-heat i { position: absolute; inset: 0 auto 0 0; width: 0; background: repeating-linear-gradient(45deg, var(--ink-mid) 0 1.5px, transparent 1.5px 5px); }
+.pr-gauge.is-hot span { color: var(--fail); }
+.pr-gauge.is-hot .pr-heat i { background: repeating-linear-gradient(45deg, var(--fail) 0 2px, transparent 2px 5px); }
+.pr-hull { width: 96px; height: 60px; }
+.pr-hull-part { fill: var(--surface); stroke: var(--ink); stroke-width: 1; }
+.pr-hull-hurt { fill: url(#pr-hatch); stroke: none; opacity: var(--damage, 0); }
+.pr-hull pattern line { stroke: var(--fail); stroke-width: 1.4; }
+.pr-hull-line { stroke: var(--ink-mid); stroke-width: 0.8; fill: none; }
+
+/* the title block, bottom right */
+.pr-title { position: absolute; right: 16px; bottom: 16px; display: grid; grid-template-columns: 1fr 1fr; border-width: 1.5px; min-width: 260px; }
+.pr-cell { display: grid; gap: 2px; padding: 6px 10px; border-top: 1px solid var(--ink); font-size: 11px; color: var(--ink-mid); }
+.pr-cell:nth-child(odd):not(.pr-cell-name):not(.pr-cell-clock):not(.pr-cell-wide) { border-right: 1px solid var(--ink); }
+.pr-cell b { font-size: 15px; font-weight: 500; color: var(--ink); }
+.pr-cell-name, .pr-cell-clock, .pr-cell-wide { grid-column: span 2; }
+.pr-cell-name { border-top: 0; font-family: var(--code); }
+.pr-cell-clock b { font-size: clamp(32px, 4vw, 52px); line-height: 1.05; }
+.is-ahead { color: var(--pass) !important; }
+.is-behind { color: var(--fail) !important; }
+
+/* the plan strip, right edge */
+.pr-strip { position: absolute; right: 16px; top: 64px; bottom: 260px; width: 64px; }
+.pr-strip svg { width: 100%; height: 100%; display: block; }
+.pr-strip polyline { fill: none; stroke: var(--ink-mid); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pr-strip-zone { fill: color-mix(in srgb, var(--pass) 9%, transparent); }
+.pr-strip-name { position: absolute; right: calc(100% + 6px); transform: translateY(-50%); font-size: 10px; color: var(--ink-mid); }
+.pr-strip-gate { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--pass); font-size: 10px; color: var(--pass); text-align: right; line-height: 1; padding-top: 2px; }
+.pr-strip-gate.is-done { border-top-style: solid; }
+.pr-strip-ship { position: absolute; width: 8px; height: 8px; background: var(--pass); border: 1px solid var(--ink); transform: translate(-50%, -50%) rotate(45deg); }
+
+.pr-callout { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); margin: 0; padding: 8px 14px; border-color: var(--fail); color: var(--fail); font: 400 15px var(--code); }
+
+/* the countdown: the one loud moment */
+.pr-count { position: absolute; inset: 0; display: grid; place-items: center; font: 600 min(36vw, 44vh) / 1 var(--ui); color: transparent; -webkit-text-stroke: 2px var(--ink); animation: pr-count 0.9s ease-out both; }
+.pr-count.is-go { color: var(--pass); -webkit-text-stroke-color: var(--pass); font-size: min(26vw, 36vh); }
+@keyframes pr-count { from { transform: scale(1.12); opacity: 1; } to { transform: scale(1); opacity: 0.15; } }
+@media (prefers-reduced-motion: reduce) { .pr-count { animation: none; } }
+
+.pr-keys { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 16px; margin: 0; font-size: 12px; }
+.pr-keys div { display: flex; gap: 6px; align-items: center; }
+.pr-keys dt { border: 1px solid var(--ink-dim); padding: 1px 6px; color: var(--ink); }
+.pr-keys dd { margin: 0; color: var(--ink-mid); }
+
+/* the finish sheet */
+.pr-finish { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 55%, transparent); }
+.pr-finish-sheet { position: relative; width: min(560px, 92vw); padding: 24px 28px; border-width: 1.5px; font-family: var(--ui); }
+.pr-finish-head { margin: 0; font: 400 13px var(--code); color: var(--ink-mid); }
+.pr-finish-time { margin: 4px 0 12px; font-weight: 600; font-size: 60px; line-height: 1; font-variant-numeric: tabular-nums; }
+.pr-finish-parse { margin: -6px 0 12px; font: 400 13px var(--code); color: var(--pass); }
+.pr-finish-note { margin: 0 0 12px; font: 400 13px var(--code); color: var(--ink-mid); }
+.pr-stamp { position: absolute; top: 22px; right: 24px; margin: 0; padding: 4px 10px; border: 3px double var(--pass); color: var(--pass); font-weight: 600; font-size: 20px; transform: rotate(-6deg); }
+.pr-splits { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pr-splits th, .pr-splits td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: right; }
+.pr-splits th { font-weight: 400; color: var(--ink-mid); }
+.pr-splits th[scope='row'] { text-align: left; }
+.pr-finish-acts { display: flex; gap: 10px; margin-top: 18px; }
+.pr-finish-acts button { font: 500 13px var(--ui); padding: 8px 14px; border: 1px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
+.pr-finish-acts button:first-child { background: var(--ink); color: var(--paper); }
+.pr-finish-acts button:first-child kbd { color: var(--paper); border-color: var(--paper); }
+
+@media (max-width: 720px) {
+  .pr-strip, .pr-keys { display: none; }
+  .pr-instruments { width: 200px; }
+}

@@ -1,0 +1,20 @@
+node_modules/
+dist/
+dist-ssr/
+coverage/
+test-results/
+playwright-report/
+*.local
+.DS_Store
+.vite/
+*.tsbuildinfo
+.vercel
+public/type-env.json
+src/challenges/generated/
+src/generated/
+
+# Local working material, not part of the published project
+spike/
+docs/superpowers/
+zr1-chase.png
+--clip

@@ -1,0 +1,57 @@
+{
+  "name": "zod-racer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@10.33.2",
+  "scripts": {
+    "predev": "tsx scripts/build-challenges.ts && tsx scripts/build-site-info.ts",
+    "dev": "vite",
+    "gen": "tsx scripts/build-challenges.ts && tsx scripts/build-site-info.ts",
+    "icons": "tsx scripts/build-icons.ts",
+    "build": "tsx scripts/build-type-env.ts && tsx scripts/build-challenges.ts && tsx scripts/build-site-info.ts && tsc -b && vite build",
+    "preview": "vite preview",
+    "pretypecheck": "tsx scripts/build-challenges.ts && tsx scripts/build-site-info.ts",
+    "typecheck": "tsc --noEmit",
+    "pretest": "tsx scripts/build-challenges.ts && tsx scripts/build-site-info.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "postinstall": "tsx scripts/build-type-env.ts && tsx scripts/build-challenges.ts && tsx scripts/build-site-info.ts",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@monaco-editor/react": "^4.7.0",
+    "diff": "^9.0.0",
+    "monaco-editor": "^0.58.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "three": "^0.187.0",
+    "typescript": "~5.9.3",
+    "zod": "^4.6.7"
+  },
+  "pnpm": {
+    "overrides": {
+      "dompurify": "^3.5.1",
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.8"
+    }
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "dts-bundle-generator": "^10.0.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-window": "^7.4.1"
+  }
+}
