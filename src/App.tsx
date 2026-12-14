@@ -20,6 +20,7 @@ import MenuIcon from './components/MenuIcon'
 import Wordmark from './components/Wordmark'
 import ThemeIcon from './components/ThemeIcon'
 import OfflineReady from './components/OfflineReady'
+import { Analytics } from '@vercel/analytics/react'
 import { ShortcutProvider, useShortcuts, type Shortcut } from './shortcuts'
 import { ZodraceProvider } from './race/Zodrace'
 
@@ -27,6 +28,21 @@ export default function App() {
   return (
     <ShortcutProvider>
       <Sheet />
+      {/*
+       * Pageviews only, and no cookies. It sits outside the game tree because
+       * it is not part of the game: nothing below reads it, and nothing it
+       * does should be able to fail a render.
+       *
+       * Offline it is a no-op by construction — the beacon is a fetch that
+       * rejects and is swallowed. It is deliberately not precached, and
+       * /_vercel/ is excluded from the SPA rewrite in vercel.json, which would
+       * otherwise hand its script tag an index.html.
+       *
+       * Mounted only in a build that ran on Vercel: its script lives at a path
+       * the platform serves, so anywhere else it is a guaranteed 404 in the
+       * console and nothing more.
+       */}
+      {__ON_VERCEL__ && <Analytics />}
     </ShortcutProvider>
   )
 }
