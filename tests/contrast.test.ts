@@ -10,8 +10,16 @@ import { describe, expect, it } from 'vitest'
 
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
 
+/** Every character a regex treats as syntax, so a selector matches literally. */
+function escapeRegExp(literal: string): string {
+  return literal.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+}
+
 function block(selector: string): Record<string, string> {
-  const match = css.match(new RegExp(`${selector.replace(/[[\]']/g, '\\$&')}\\s*\\{([^}]*)\\}`))
+  // Escaping only [, ] and ' was enough for the two selectors used below and
+  // silently wrong for anything else: a '.' or '(' in a new selector would
+  // match the wrong thing and fail as "no such block" rather than as a typo.
+  const match = css.match(new RegExp(`${escapeRegExp(selector)}\\s*\\{([^}]*)\\}`))
   if (!match) throw new Error(`no ${selector} block in index.css`)
   const vars: Record<string, string> = {}
   for (const [, name, value] of (match[1] ?? '').matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})/g)) {
