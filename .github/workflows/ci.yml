@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A second push to the same branch makes the first run pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: typecheck, unit, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # scripts/build-site-info.ts dates the course from the newest commit
+          # under content/. A shallow clone gives it nothing to ask, and the
+          # menu then quietly stops claiming a date at all.
+          fetch-depth: 0
+
+      # Must precede setup-node: its pnpm cache needs pnpm on PATH. Reads the
+      # version from the packageManager field rather than repeating it here.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  e2e:
+    name: browser suite
+    runs-on: ubuntu-latest
+    # Advisory while the worker count is tuned for a GPU-less runner. Flip to
+    # a required check once two or three runs have come back green.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The browser build is ~100 MB and is not in the pnpm store, so it needs
+      # its own cache. Keyed on the lockfile because that is what moves when
+      # @playwright/test moves.
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Playwright browser and system deps
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The browser is cached but the apt packages it links against are not.
+      - name: Install system deps only
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      # The config's `workers: 3` is tuned for a real GPU. Runners fall back to
+      # software WebGL, where the specs that wait on a rendered state starve
+      # first, so give each worker more of the machine.
+      - run: pnpm test:e2e --workers=2
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
